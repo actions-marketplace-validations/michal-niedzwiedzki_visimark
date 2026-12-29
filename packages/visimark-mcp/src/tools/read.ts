@@ -20,6 +20,7 @@ import {
   publicProposal,
   resolveScenario,
   ScenarioError,
+  evalUnits,
   evalValues,
   type DocModel,
   type ParamInfo,
@@ -43,10 +44,11 @@ import {
   type Resolved,
 } from "../input.js";
 import { engineVersion } from "../version.js";
+import { simulateTool, type SimulateLimits } from "./simulate.js";
 import { READ_ONLY, docInputSchema, type Outcome, type ToolDef } from "./types.js";
 
 /**
- * The six read tools. Every one of them is `readOnlyHint: true`,
+ * The seven read tools. Every one of them is `readOnlyHint: true`,
  * `destructiveHint: false` — `fmt` and `infer` included, because planning is
  * not writing. They return the edits they would make and never touch disk;
  * the apply half is task 6's, behind the gate.
@@ -234,6 +236,7 @@ const evalTool: ToolDef = {
 
       const get = a["get"];
       let selected = values;
+      let only: string[] | undefined;
       if (get !== undefined) {
         if (typeof get !== "string") {
           return { fault: fault("USAGE", "visimark: get must be a string") };
@@ -244,6 +247,7 @@ const evalTool: ToolDef = {
           return { fault: fault("USAGE", `visimark: no value named ${get}`) };
         }
         selected = { [get]: picked };
+        only = [values[get] !== undefined ? get : qualified];
       }
 
       // Under a scenario, each failed assertion also says how it fares on the
@@ -269,6 +273,7 @@ const evalTool: ToolDef = {
           file: r.file ?? CONTENT_SOURCE,
           ...(scenario ? { scenario: scenarioJson(scenario, values) } : {}),
           values: selected,
+          units: evalUnits(result, selected, only),
           assertions: publicAssertions(result.assertions, onDefaults),
           charts: publicCharts(result.charts, scenario === null),
           skipped: skipped(result),
@@ -395,11 +400,17 @@ function artifactPaths(result: ReturnType<typeof check>): string[] {
   return out;
 }
 
-export const READ_TOOLS: readonly ToolDef[] = [
-  ref,
-  checkTool,
-  explain,
-  evalTool,
-  inferTool,
-  fmtTool,
-];
+export function readTools(limits: Partial<SimulateLimits> = {}): readonly ToolDef[] {
+  return [
+    ref,
+    checkTool,
+    explain,
+    evalTool,
+    inferTool,
+    fmtTool,
+    simulateTool({ maxQuestions: limits.maxQuestions }),
+  ];
+}
+
+/** The read tools with no cap on `visimark_simulate`. */
+export const READ_TOOLS: readonly ToolDef[] = readTools();

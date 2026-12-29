@@ -28,7 +28,7 @@ function faultOf(outcome: Outcome): { code: string; message: string } {
 
 // --- the surface itself ------------------------------------------------------
 
-test("the six read tools are all read-only and non-destructive", () => {
+test("the seven read tools are all read-only and non-destructive", () => {
   // `fmt` and `infer` included, because planning is not writing.
   expect(READ_TOOLS.map((t) => t.name)).toEqual([
     "visimark_ref",
@@ -37,6 +37,7 @@ test("the six read tools are all read-only and non-destructive", () => {
     "visimark_eval",
     "visimark_infer",
     "visimark_fmt",
+    "visimark_simulate",
   ]);
   for (const t of READ_TOOLS) {
     expect({ name: t.name, ...t.annotations }).toMatchObject({
@@ -111,7 +112,7 @@ test("a drifted document is a SUCCESSFUL call reporting problems", () => {
   expect("fault" in outcome).toBe(false);
   const body = ok(outcome);
   expect(body["status"]).toBe("problems");
-  expect(body["summary"]).toEqual({ problems: 26, stale: 21, errors: 5 });
+  expect(body["summary"]).toEqual({ problems: 27, stale: 22, errors: 5 });
 });
 
 test("a table with no rules reports COVERAGE under content, and skips nothing", () => {

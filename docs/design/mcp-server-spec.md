@@ -460,7 +460,7 @@ Every outcome, with its literal result. This doubles as acceptance.
 | Case | Result |
 |---|---|
 | `visimark_check { path: "invoice.md" }`, clean | `status: "ok"`, `findings: []` |
-| `visimark_check { path: "example-invoice-drift.md" }` | `status: "problems"`, 26 findings (21 stale, 5 errors) |
+| `visimark_check { path: "example-invoice-drift.md" }` | `status: "problems"`, 21 findings, summing to 27 problems (22 stale, 5 errors) |
 | `visimark_check { content: "\| Item \| Qty \|…" }` | `status: "problems"`, `COVERAGE` finding, `skipped: {}` |
 | `visimark_check { content }` on a document with an `import` | `status` per the other findings; `skipped.imports` names the sheet; **no** `IMPORT` finding |
 | `visimark_check { path, content }` | tool error, `error.code: "USAGE"` |
@@ -536,6 +536,19 @@ tree says. That is not hypothetical: `visimark@0.1.7` carries the #170 `bun`
 exports condition, so `bun add -g visimark-mcp` would have failed for every
 user had the server shipped against it. Publishing both in lockstep from one
 tag, which §5.5's release legs do, is what makes this safe.
+
+**The MCP SDK is bundled, not a dependency** (review 2026-10-15 §2.13). The
+SDK declares `express`, `hono`, `cors`, `jose`, `pkce-challenge` and more as
+runtime dependencies for its HTTP transports and OAuth client, which a stdio
+server never imports: `npm i -g visimark-mcp` installed 158 packages, 34 MB,
+every one in a user's advisory scanner. The SDK was already pinned exactly, so
+a fix in any of them needed a `visimark-mcp` release anyway; the pin paid the
+cost of bundling without the benefit. `build` now inlines the server and stdio
+subset into `dist/index.js` and lists the SDK under `devDependencies`, so the
+engine is the only runtime dependency. The rule is the engine's own: bundle
+third-party code, depend on first-party code. `createServer` left the root
+export with it, since its signature names the SDK's `Server` and `Transport`.
+The spawn test and both smoke jobs' handshake are what catch a bundling break.
 
 **Import the library; do not shell out.** Shelling out costs a process spawn and
 a JSON reparse per call, forces every call through a file path — killing §2.3 —
@@ -689,3 +702,5 @@ question or editor behaviour moves.
 ## 9. Open questions
 
 None.
+
+<!--vmark:no-formulas-->

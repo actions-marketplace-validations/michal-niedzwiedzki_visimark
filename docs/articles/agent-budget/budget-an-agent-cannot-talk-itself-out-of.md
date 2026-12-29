@@ -1,11 +1,5 @@
 # The budget an agent cannot talk itself out of
 
-Tags: AI, Agents, Markdown, CI
-Author: Michał Niedźwiedzki
-
-Posted:
-Reposted:
-
 ## The prompt said two dollars. Breakfast said forty-six.
 
 Dana keeps the platform standing at a company that landed its second customer before it wrote a runbook. She gets paged when a test flakes, which is most nights, so last month she did the obvious thing: pointed a coding agent at the backlog, put `Keep the whole session under $2` in the system prompt, and went to bed. She put it in the user prompt as well, the way you tap a pocket twice for keys.
@@ -45,7 +39,7 @@ assert spent <= rates.budget
 ```
 ````
 
-The cap itself is one line in another block, `param budget precision 2 = default 2.00`, and only the human who opened the task edits it. The harness writes the rows; the agent has no write access to the file. The whole ledger is [on the site](https://michal-niedzwiedzki.github.io/visimark/preview.html?file=example-agent-budget.md&highlight=1), with its rate card and the five calls that have run so far.
+The cap itself is one line in another block, `param budget precision 2 = default 2.00`, and only the human who opened the task edits it. The harness writes the rows; the agent has no write access to the file. The whole ledger is [on the site](https://visimark.dev/preview.html?file=example-agent-budget.md&highlight=1), with its rate card and the five calls that have run so far.
 
 ## Dana goes to bed again
 
@@ -73,8 +67,24 @@ $ echo $?
 
 Exit code 1. The call never happens. The harness tells the agent the budget would be exhausted at the next step: summarise what it has and stop, or ping Dana for more money. The cap lives in a command that exits 1, which is a poor audience for sunk cost. If a harness bug ever lets a call through anyway, the same file fails `check` the next morning.
 
+Dana's wrapper and this ledger can both exit 1. They check different things.
+
+The wrapper totals tokens from a vendor log and tries to refuse the next call. VisiMark is narrower, and the check lives in the file. A formula sits with the number. A program outside the session runs it again and proves the stored figure still agrees. When it does not, CI fails, the editor shows the diagnostic, and the MCP tools fail the same way. `fmt` can rewrite a stale number on demand. The agent may write the formula and a candidate number. The checker is not in the agent's context window. On this ledger the harness writes the rows and the agent cannot open the file. The document stays plain Markdown, so a change to a vendor's log fields does not silence the check.
+
+| Aspect | Dana's wrapper | VisiMark |
+| --- | --- | --- |
+| What is checked | Cumulative tokens / cost from logs | Agreement between formula and stored number in a document |
+| Where it lives | Outside the agent session | Inside the artifact (Markdown) + external checker |
+| Fragility | Breaks when log schema changes | Breaks only if the document's own syntax is wrong |
+| Enforcement | Attempts to gate further spend | Fails checks, shows diagnostics, can repair on demand |
+| Domain | Runtime agent spend control | Document numerical integrity |
+
 The prompt still says two dollars. This time, so does breakfast.
 
 ## Disclosure
 
 I wrote this article with AI. VisiMark is a MIT-licensed project with no business model or sales team behind it.
+
+The [Playground](https://visimark.dev/playground.html) runs the tool in your browser with nothing to install. The [repository](https://github.com/michal-niedzwiedzki/visimark) and the [project site](https://visimark.dev/) have the rest.
+
+<!--vmark:no-formulas-->

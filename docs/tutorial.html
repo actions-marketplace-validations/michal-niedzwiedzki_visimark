@@ -12,12 +12,12 @@
       <meta> policy is the only content-security control available, and it
       has to come before the first subresource.
 
-      `style-src` carries 'unsafe-inline' for the same reason playground.html's
-      does: this page's CSS is inline. An inline-style injection is a defacement, not code
-      execution, so the trade is a different order of magnitude.
+      `style-src 'self'` covers guide.css, the stylesheet every generated
+      guide page shares. Nothing here is inline, so nothing inline is granted.
 
       `script-src 'self'` covers this page's own bundled script
-      (vendor/visimark-site-tutorial.js), which is a sibling.
+      (vendor/visimark-site-tutorial.js), which the example pages reach through
+      their base path.
 
       `img-src 'self'` covers charts rendered in the tutorial
       (charts/c-trend.svg), which is a sibling.
@@ -29,8 +29,9 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none';
                script-src 'self';
-               style-src 'self' 'unsafe-inline';
-               img-src 'self';
+               style-src 'self';
+               img-src 'self' https://visimark.goatcounter.com;
+               connect-src https://visimark.goatcounter.com;
                base-uri 'none';
                form-action 'none'"
     />
@@ -49,11 +50,11 @@
     />
     <meta
       property="og:url"
-      content="https://michal-niedzwiedzki.github.io/visimark/tutorial.html"
+      content="https://visimark.dev/tutorial.html"
     />
     <meta
       property="og:image"
-      content="https://michal-niedzwiedzki.github.io/visimark/og-card.png"
+      content="https://visimark.dev/og-card.png"
     />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -65,402 +66,27 @@
     <title>The VisiMark tutorial</title>
     <link rel="icon" type="image/webp" href="assets/visimark.webp" />
 
-    <style>
-      :root {
-        --bg: #fdfdfc;
-        --fg: #1c1b19;
-        --muted: #6b6862;
-        --rule: #e0ddd6;
-        --src-bg: #f5f3ee;
-        --src-fg: #3a372f;
-        --accent: #2f6f4f;
-        --bar: #ffffff;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #16161a;
-          --fg: #e6e4de;
-          --muted: #9a968d;
-          --rule: #33333a;
-          --src-bg: #1e1e24;
-          --src-fg: #c9c5ba;
-          --accent: #7fc4a0;
-          --bar: #1b1b20;
-        }
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-      html {
-        scroll-padding-top: 4.5rem;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--fg);
-        font:
-          16px/1.6 -apple-system,
-          BlinkMacSystemFont,
-          "Segoe UI",
-          Roboto,
-          Helvetica,
-          Arial,
-          sans-serif;
-      }
-
-      /* ---- top bar ---- */
-      .bar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-        align-items: center;
-        padding: 0.6rem 1rem;
-        background: var(--bar);
-        border-bottom: 1px solid var(--rule);
-      }
-      .bar-side {
-        flex: 1 1 0;
-        min-width: 0;
-        display: flex;
-        align-items: center;
-        gap: 0.9rem;
-      }
-      .bar-side-end {
-        justify-content: flex-end;
-      }
-      .bar .title {
-        font-weight: 600;
-        margin-right: 1.25rem;
-      }
-      .bar .title a {
-        color: inherit;
-        text-decoration: none;
-      }
-      .nav {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-      }
-      .nav a {
-        font-size: 0.85rem;
-        font-weight: 600;
-        color: var(--muted);
-        text-decoration: none;
-        white-space: nowrap;
-        padding: 2px 0;
-        border-bottom: 2px solid transparent;
-      }
-      .nav a:hover,
-      .nav a:focus-visible {
-        color: var(--fg);
-        border-bottom-color: var(--accent);
-      }
-      .modes button {
-        font: inherit;
-        font-size: 0.85rem;
-        padding: 0.25rem 0.7rem;
-        border: 1px solid var(--rule);
-        background: transparent;
-        color: var(--muted);
-        cursor: pointer;
-      }
-      .modes button:first-child {
-        border-radius: 4px 0 0 4px;
-      }
-      .modes button:last-child {
-        border-radius: 0 4px 4px 0;
-      }
-      .modes button + button {
-        border-left: 0;
-      }
-      .modes button[aria-pressed="true"] {
-        color: var(--bg);
-        background: var(--accent);
-        border-color: var(--accent);
-      }
-      /* ---- table of contents ---- */
-      .toc-btn {
-        font: inherit;
-        font-size: 0.85rem;
-        font-weight: 600;
-        white-space: nowrap;
-        padding: 0.3rem 1rem;
-        color: var(--fg);
-        background: var(--bg);
-        border: 1px solid var(--rule);
-        border-radius: 999px;
-        cursor: pointer;
-      }
-      .toc-btn:hover,
-      .toc-btn:focus-visible {
-        border-color: var(--accent);
-        color: var(--accent);
-      }
-
-      .toc {
-        width: 66%;
-        height: 75%;
-        max-width: none;
-        max-height: none;
-        padding: 0;
-        color: var(--fg);
-        background: var(--bg);
-        border: 1px solid var(--rule);
-        border-radius: 8px;
-        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.18);
-        overflow: hidden;
-      }
-      @media (prefers-color-scheme: dark) {
-        .toc {
-          box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
-        }
-      }
-      .toc::backdrop {
-        background: rgba(0, 0, 0, 0.35);
-      }
-      .toc-inner {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-      }
-      .toc-head {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        padding: 0.9rem 1.25rem;
-        border-bottom: 1px solid var(--rule);
-      }
-      .toc-head strong {
-        font-size: 1rem;
-      }
-      .toc-close {
-        margin-left: auto;
-        font: inherit;
-        font-size: 1.3rem;
-        line-height: 1;
-        padding: 0.1rem 0.5rem;
-        color: var(--muted);
-        background: transparent;
-        border: 1px solid transparent;
-        border-radius: 4px;
-        cursor: pointer;
-      }
-      .toc-close:hover,
-      .toc-close:focus-visible {
-        color: var(--fg);
-        border-color: var(--rule);
-      }
-      .toc-list {
-        flex: 1;
-        overflow-y: auto;
-        padding: 0.75rem 0;
-      }
-      .toc-list a {
-        display: block;
-        padding: 0.3rem 1.25rem;
-        color: var(--fg);
-        text-decoration: none;
-        border-left: 3px solid transparent;
-      }
-      .toc-list a:hover,
-      .toc-list a:focus-visible {
-        background: var(--src-bg);
-        border-left-color: var(--accent);
-      }
-      .toc-list a[data-level="1"] {
-        font-weight: 700;
-        font-size: 1.02rem;
-        margin-top: 0.7rem;
-      }
-      .toc-list a[data-level="2"] {
-        padding-left: 2.5rem;
-      }
-      .toc-list a[data-level="3"] {
-        padding-left: 3.9rem;
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-      .toc-list a[data-level="4"] {
-        padding-left: 5.3rem;
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-      .toc-list a[data-level="5"],
-      .toc-list a[data-level="6"] {
-        padding-left: 6.7rem;
-        font-size: 0.9rem;
-        color: var(--muted);
-      }
-
-      /* ---- the lockstep grid ---- */
-      main {
-        max-width: 1600px;
-        margin: 0 auto;
-        padding: 1.5rem 1rem 6rem;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        column-gap: 1.5rem;
-        row-gap: 0.2rem;
-        align-items: start;
-      }
-      body[data-mode="rendered"] main,
-      body[data-mode="source"] main {
-        grid-template-columns: minmax(0, 1fr);
-        max-width: 900px;
-      }
-      body[data-mode="rendered"] .src,
-      body[data-mode="source"] .out {
-        display: none;
-      }
-
-      .src {
-        margin: 0;
-        padding: 0.5rem 0.75rem;
-        overflow-x: auto;
-        background: var(--src-bg);
-        color: var(--src-fg);
-        border-left: 2px solid var(--rule);
-        font:
-          12px/1.55 ui-monospace,
-          SFMono-Regular,
-          Menlo,
-          Consolas,
-          monospace;
-        white-space: pre;
-        tab-size: 2;
-      }
-      .out {
-        min-width: 0;
-        padding: 0 0.25rem;
-      }
-      .out > :first-child {
-        margin-top: 0;
-      }
-      .out > :last-child {
-        margin-bottom: 0;
-      }
-
-      /* ---- rendered markdown ---- */
-      .out h1,
-      .out h2,
-      .out h3 {
-        line-height: 1.25;
-        margin: 1.6rem 0 0.6rem;
-      }
-      .out h1 {
-        font-size: 1.7rem;
-        border-bottom: 2px solid var(--accent);
-        padding-bottom: 0.3rem;
-      }
-      .out h2 {
-        font-size: 1.3rem;
-      }
-      .out h3 {
-        font-size: 1.05rem;
-      }
-      .out p,
-      .out ul,
-      .out ol {
-        margin: 0.6rem 0;
-      }
-      .out a {
-        color: var(--accent);
-      }
-      .out code {
-        font:
-          0.87em ui-monospace,
-          SFMono-Regular,
-          Menlo,
-          Consolas,
-          monospace;
-        background: var(--src-bg);
-        padding: 0.1em 0.35em;
-        border-radius: 3px;
-      }
-      .out pre {
-        background: var(--src-bg);
-        padding: 0.7rem 0.85rem;
-        overflow-x: auto;
-        border-radius: 4px;
-        border-left: 2px solid var(--accent);
-      }
-      .out pre code {
-        background: none;
-        padding: 0;
-        font-size: 0.8rem;
-        line-height: 1.5;
-      }
-      .out table {
-        border-collapse: collapse;
-        width: 100%;
-        font-size: 0.9rem;
-        margin: 0.8rem 0;
-      }
-      .out th,
-      .out td {
-        border: 1px solid var(--rule);
-        padding: 0.3rem 0.5rem;
-        text-align: left;
-      }
-      .out th {
-        background: var(--src-bg);
-      }
-      .out blockquote {
-        margin: 0.8rem 0;
-        padding-left: 0.9rem;
-        border-left: 3px solid var(--rule);
-        color: var(--muted);
-      }
-      .out hr {
-        border: 0;
-        border-top: 1px solid var(--rule);
-        margin: 2rem 0;
-      }
-
-      .note {
-        grid-column: 1 / -1;
-        padding: 2rem;
-        color: var(--muted);
-      }
-
-      @media (max-width: 700px) {
-        .toc {
-          width: 92%;
-          height: 85%;
-        }
-      }
-
-      @media (max-width: 900px) {
-        main {
-          grid-template-columns: minmax(0, 1fr);
-          max-width: 900px;
-        }
-        body[data-mode="split"] .src {
-          display: none;
-        }
-      }
-    </style>
+    <link rel="stylesheet" href="guide.css" />
   </head>
 
-  <body data-mode="split">
+  <body class="split-page" data-mode="split">
     <header class="bar">
       <div class="bar-side">
         <span class="title"><a href="index.html">VisiMark</a> — tutorial</span>
         <nav class="nav" aria-label="Site">
           <a href="index.html">Home</a>
           <a href="playground.html">Playground</a>
+          <a href="tutorial.html" aria-current="page">Tutorial</a>
           <a href="ci.html">Continuous integration</a>
           <a href="mcp-server.html">MCP server</a>
+          <a href="simulate.html">Simulate</a>
+          <a href="examples.html">Examples</a>
           <a href="https://github.com/michal-niedzwiedzki/visimark" rel="noopener">GitHub</a>
         </nav>
       </div>
 
       <button class="toc-btn" id="toc-btn" type="button" aria-haspopup="dialog">
-        Table of Contents
+        Table of Contents <kbd class="toc-hint">/</kbd>
       </button>
 
       <div class="bar-side bar-side-end">
@@ -476,6 +102,14 @@
       <div class="toc-inner">
         <div class="toc-head">
           <strong>Table of Contents</strong>
+          <input
+            type="search"
+            id="toc-search"
+            class="toc-search"
+            placeholder="Search"
+            aria-label="Search table of contents"
+            autocomplete="off"
+          />
           <button class="toc-close" id="toc-close" type="button" aria-label="Close">&times;</button>
         </div>
         <nav class="toc-list" id="toc-list">
@@ -549,13 +183,20 @@
 <a href="#15-percent-a-value-and-a-way-to-print-one" data-level="2">15. Percent: a value, and a way to print one</a>
 <a href="#in-a-formula-or-a-cell-a-percent-is-a-number" data-level="3">In a formula or a cell, a percent is a number</a>
 <a href="#a-computed-cell-is-always-written-as-a-decimal" data-level="3">A computed cell is always written as a decimal</a>
-<a href="#in-a-sentence-add-to-the-anchor" data-level="3">In a sentence: add `%` to the anchor</a>
+<a href="#in-a-sentence-add-percent-to-the-anchor" data-level="3">In a sentence: add `|percent` to the anchor</a>
 <a href="#how-check-reads-it" data-level="3">How `check` reads it</a>
-<a href="#what-the-refuses" data-level="3">What the `%` refuses</a>
+<a href="#what-percent-refuses" data-level="3">What `|percent` refuses</a>
 <a href="#a-percent-in-a-what-if" data-level="3">A percent in a what-if</a>
+<a href="#a-multi-word-string-add-nbsp" data-level="3">A multi-word string: add `|nbsp`</a>
+<a href="#a-figure-with-its-unit-add-unit" data-level="3">A figure with its unit: add `|unit`</a>
 <a href="#16-currency-and-units" data-level="2">16. Currency and units</a>
 <a href="#decoration-in-a-cell" data-level="3">Decoration in a cell</a>
 <a href="#one-column-means-one-thing" data-level="3">One column means one thing</a>
+<a href="#declare-a-unit-on-a-header" data-level="3">Declare a unit on a header</a>
+<a href="#declare-a-unit-on-a-binding" data-level="3">Declare a unit on a binding</a>
+<a href="#how-units-combine" data-level="3">How units combine</a>
+<a href="#money" data-level="3">Money</a>
+<a href="#let-infer-write-the-rest" data-level="3">Let `infer` write the rest</a>
 <a href="#thousands-separators-are-refused" data-level="3">Thousands separators are refused</a>
 <a href="#17-dates" data-level="2">17. Dates</a>
 <a href="#why-the-tool-refuses-the-alternatives" data-level="3">Why the tool refuses the alternatives</a>
@@ -621,6 +262,7 @@
 <a href="#domains-which-values-are-even-askable" data-level="3">Domains: which values are even askable</a>
 <a href="#what-a-reader-sees" data-level="3">What a reader sees</a>
 <a href="#mistakes-and-what-they-report" data-level="3">Mistakes, and what they report</a>
+<a href="#a-lattice-names-the-sweep-spacing" data-level="3">A lattice names the sweep spacing</a>
 <a href="#param-is-not-a-reserved-word" data-level="3">`param` is not a reserved word</a>
 <a href="#what-should-be-a-param" data-level="3">What should be a `param`?</a>
 <a href="#30-scenarios-asking-what-if-without-editing" data-level="2">30. Scenarios: asking what-if without editing</a>
@@ -631,8 +273,15 @@
 <a href="#for-a-program---json-1" data-level="3">For a program: `--json`</a>
 <a href="#why-this-is-safe-to-hand-to-an-agent" data-level="3">Why this is safe to hand to an agent</a>
 <a href="#what-a-scenario-is-not" data-level="3">What a scenario is not</a>
+<a href="#31-simulation-sweeping-the-parameters" data-level="2">31. Simulation: sweeping the parameters</a>
+<a href="#saying-which-values-to-try-lattice" data-level="3">Saying which values to try: `lattice`</a>
+<a href="#saying-which-readings-you-want-report" data-level="3">Saying which readings you want: `report`</a>
+<a href="#running-it" data-level="3">Running it</a>
+<a href="#when-a-sheet-cannot-start" data-level="3">When a sheet cannot start</a>
+<a href="#exit-codes-on-purpose-different-from-check" data-level="3">Exit codes, on purpose different from `check`</a>
+<a href="#what-simulate-does-not-do" data-level="3">What simulate does not do</a>
 <a href="#part-9-putting-it-together" data-level="1">Part 9 — Putting it together</a>
-<a href="#31-capstone-a-quote-end-to-end" data-level="2">31. Capstone: a quote, end to end</a>
+<a href="#32-capstone-a-quote-end-to-end" data-level="2">32. Capstone: a quote, end to end</a>
 <a href="#step-1-the-table-inputs-only" data-level="3">Step 1 — the table, inputs only</a>
 <a href="#step-2-the-block" data-level="3">Step 2 — the block</a>
 <a href="#step-3-the-prose-with-anchors-1" data-level="3">Step 3 — the prose, with anchors</a>
@@ -644,9 +293,9 @@
 <a href="#step-9-put-it-in-ci" data-level="3">Step 9 — put it in CI</a>
 <a href="#step-10-read-a-number-back-out" data-level="3">Step 10 — read a number back out</a>
 <a href="#step-11-ask-a-what-if" data-level="3">Step 11 — ask a what-if</a>
-<a href="#32-what-visimark-refuses-to-do" data-level="2">32. What VisiMark refuses to do</a>
+<a href="#33-what-visimark-refuses-to-do" data-level="2">33. What VisiMark refuses to do</a>
 <a href="#asking-for-something-new" data-level="3">Asking for something new</a>
-<a href="#33-where-to-go-next" data-level="2">33. Where to go next</a>
+<a href="#34-where-to-go-next" data-level="2">34. Where to go next</a>
 <a href="#reference" data-level="3">Reference</a>
 <a href="#worked-examples-to-read" data-level="3">Worked examples to read</a>
 <a href="#try-it-without-installing" data-level="3">Try it without installing</a>
@@ -674,8 +323,8 @@ Most were captured with <code>visimark 0.1.5</code> or <code>0.1.6</code>. Two f
 than the last release, and the chapters that teach them say so: percent display
 on an anchor (chapter 15) and the maths spellings <code>|x|</code>, <code>⌊x⌋</code>, <code>⌈x⌉</code> and
 <code>√(x)</code> (chapter 12). Their transcripts come from the development build, and
-the features ship in the next release.</p></div><pre class="src">## How to read this</pre><div class="out"><h2 id="how-to-read-this">How to read this</h2></div><pre class="src">There are 33 short chapters in nine parts. They are meant to be read in order:
-each one exists because the one before it left a problem open.</pre><div class="out"><p>There are 33 short chapters in nine parts. They are meant to be read in order:
+the features ship in the next release.</p></div><pre class="src">## How to read this</pre><div class="out"><h2 id="how-to-read-this">How to read this</h2></div><pre class="src">There are 34 short chapters in nine parts. They are meant to be read in order:
+each one exists because the one before it left a problem open.</pre><div class="out"><p>There are 34 short chapters in nine parts. They are meant to be read in order:
 each one exists because the one before it left a problem open.</p></div><pre class="src">| Part | Chapters | What you get |
 |---|---|---|
 | 1. The problem | 1–2 | Why this tool exists |
@@ -685,8 +334,8 @@ each one exists because the one before it left a problem open.</p></div><pre cla
 | 5. Other people's documents | 20–22 | How to adopt it on files you did not write |
 | 6. Beyond one file | 23–24 | CSV rows and charts |
 | 7. Automation | 25–28 | CI, scripts, agents, your editor |
-| 8. Modelling | 29–30 | What-if runs that never edit the document |
-| 9. Putting it together | 31–33 | A full document, unaided |</pre><div class="out"><table>
+| 8. Modelling | 29–31 | What-if runs and sweeps that never edit the document |
+| 9. Putting it together | 32–34 | A full document, unaided |</pre><div class="out"><table>
 <thead>
 <tr>
 <th>Part</th>
@@ -732,12 +381,12 @@ each one exists because the one before it left a problem open.</p></div><pre cla
 </tr>
 <tr>
 <td>8. Modelling</td>
-<td>29–30</td>
-<td>What-if runs that never edit the document</td>
+<td>29–31</td>
+<td>What-if runs and sweeps that never edit the document</td>
 </tr>
 <tr>
 <td>9. Putting it together</td>
-<td>31–33</td>
+<td>32–34</td>
 <td>A full document, unaided</td>
 </tr>
 </tbody>
@@ -747,14 +396,18 @@ them right now:</p></div><pre class="src">- [`tutorial/order.md`](tutorial/order
   chapters 4 to 19.
 - [`tutorial/runway.md`](tutorial/runway.md) — the model used in chapters 29
   and 30.
+- [`tutorial/runway-sweep.md`](tutorial/runway-sweep.md) — the same model,
+  swept, in chapter 31.
 - [`tutorial/capstone.md`](tutorial/capstone.md) — the full quote built in
-  chapter 31.</pre><div class="out"><ul>
+  chapter 32.</pre><div class="out"><ul>
 <li><a href="tutorial/order.md"><code>tutorial/order.md</code></a> — the small document built in
 chapters 4 to 19.</li>
 <li><a href="tutorial/runway.md"><code>tutorial/runway.md</code></a> — the model used in chapters 29
 and 30.</li>
+<li><a href="tutorial/runway-sweep.md"><code>tutorial/runway-sweep.md</code></a> — the same model,
+swept, in chapter 31.</li>
 <li><a href="tutorial/capstone.md"><code>tutorial/capstone.md</code></a> — the full quote built in
-chapter 31.</li>
+chapter 32.</li>
 </ul></div><pre class="src">---</pre><div class="out"><hr></div><pre class="src"># Part 1 — The problem</pre><div class="out"><h1 id="part-1-the-problem">Part 1 — The problem</h1></div><pre class="src">## 1. A number that is no longer true</pre><div class="out"><h2 id="1-a-number-that-is-no-longer-true">1. A number that is no longer true</h2></div><pre class="src">Here is an order, written in ordinary Markdown.</pre><div class="out"><p>Here is an order, written in ordinary Markdown.</p></div><pre class="src">```markdown
 | Item      | Qty | Price |    Net |
 |-----------|----:|------:|-------:|
@@ -914,7 +567,7 @@ needs <code>sh</code> on your PATH. Git Bash or WSL provide it. Plain PowerShell
 `npx visimark` if you did not install it.</pre><div class="out"><p>Everywhere below, <code>visimark</code> means "the command you just installed", or
 <code>npx visimark</code> if you did not install it.</p></div><pre class="src">### The help screen</pre><div class="out"><h3 id="the-help-screen">The help screen</h3></div><pre class="src">```console
 $ visimark --help
-visimark — spreadsheet mechanics for Markdown
+visimark — a document integrity layer for Markdown
 
 usage:
   visimark check FILE... [--json]      read-only; exit 1 if any finding.
@@ -932,7 +585,7 @@ usage:
 
 exit codes: 0 clean, 1 findings, 2 usage or read failure
 ```</pre><div class="out"><pre><code class="language-console">$ visimark --help
-visimark — spreadsheet mechanics for Markdown
+visimark — a document integrity layer for Markdown
 
 usage:
   visimark check FILE... [--json]      read-only; exit 1 if any finding.
@@ -1480,49 +1133,87 @@ so put anything you want to say in prose inside a named sheet.</p></div><pre cla
 <li>Two anchors on the same value cannot disagree, because neither is consulted.</li>
 </ul></div><pre class="src">So writing `**0**` as a placeholder does not mean &quot;zero decimals&quot;. Whatever you
 type is replaced at the binding's own width.</pre><div class="out"><p>So writing <code>**0**</code> as a placeholder does not mean "zero decimals". Whatever you
-type is replaced at the binding's own width.</p></div><pre class="src">### Always give an anchor a placeholder</pre><div class="out"><h3 id="always-give-an-anchor-a-placeholder">Always give an anchor a placeholder</h3></div><pre class="src">The anchor rewrites the element directly in front of it. With `**0**` in front,
-that element is the bold text, which is what you want. With plain prose in
-front, it is the last word of that prose:</pre><div class="out"><p>The anchor rewrites the element directly in front of it. With <code>**0**</code> in front,
-that element is the bold text, which is what you want. With plain prose in
-front, it is the last word of that prose:</p></div><pre class="src">```console
+type is replaced at the binding's own width.</p></div><pre class="src">### Always give an anchor a placeholder</pre><div class="out"><h3 id="always-give-an-anchor-a-placeholder">Always give an anchor a placeholder</h3></div><pre class="src">The anchor rewrites the element directly in front of it. With `**0**` in
+front, that element is the bold text, which is what you want. A bare,
+unwrapped word only counts as a placeholder when it already looks like a
+value of the anchor's own type — a numeric anchor accepts a bare
+numeric-shaped token, a date anchor accepts a bare ISO-shaped token, and a
+string anchor never accepts bare prose at all. Anything else bare in front of
+an anchor refuses instead of guessing:</pre><div class="out"><p>The anchor rewrites the element directly in front of it. With <code>**0**</code> in
+front, that element is the bold text, which is what you want. A bare,
+unwrapped word only counts as a placeholder when it already looks like a
+value of the anchor's own type — a numeric anchor accepts a bare
+numeric-shaped token, a date anchor accepts a bare ISO-shaped token, and a
+string anchor never accepts bare prose at all. Anything else bare in front of
+an anchor refuses instead of guessing:</p></div><pre class="src">```console
 $ tail -1 seed.md
 Net of tax it comes to &lt;!--vmark=order.net_total--&gt; PLN.
+$ visimark check seed.md
+seed.md
+
+  ANCHOR  order.net_total   no number to rewrite in front of this anchor — wrap a placeholder instead, such as **0** or **_**
+
+  1 problem (0 stale, 1 error)
 $ visimark fmt seed.md
-seed.md: updated 1 anchor
-$ tail -1 seed.md
-Net of tax it comes 158.00 &lt;!--vmark=order.net_total--&gt; PLN.
+seed.md: unchanged
+seed.md
+
+  ANCHOR  order.net_total   no number to rewrite in front of this anchor — wrap a placeholder instead, such as **0** or **_**
+
+  1 problem (0 stale, 1 error)
 ```</pre><div class="out"><pre><code class="language-console">$ tail -1 seed.md
 Net of tax it comes to &#x3C;!--vmark=order.net_total--> PLN.
+$ visimark check seed.md
+seed.md
+
+  ANCHOR  order.net_total   no number to rewrite in front of this anchor — wrap a placeholder instead, such as **0** or **_**
+
+  1 problem (0 stale, 1 error)
 $ visimark fmt seed.md
-seed.md: updated 1 anchor
-$ tail -1 seed.md
-Net of tax it comes 158.00 &#x3C;!--vmark=order.net_total--> PLN.
-</code></pre></div><pre class="src">The word `to` was replaced by the number. So write a placeholder, and make it
-bold: `**0**&lt;!--vmark=order.net_total--&gt;`. The placeholder's digits do not
-matter. What `fmt` never does is *invent* an anchor — you decide where a value
-appears in your prose.</pre><div class="out"><p>The word <code>to</code> was replaced by the number. So write a placeholder, and make it
-bold: <code>**0**&#x3C;!--vmark=order.net_total--></code>. The placeholder's digits do not
-matter. What <code>fmt</code> never does is <em>invent</em> an anchor — you decide where a value
-appears in your prose.</p></div><pre class="src">### Print a ratio as a percent</pre><div class="out"><h3 id="print-a-ratio-as-a-percent">Print a ratio as a percent</h3></div><pre class="src">A stored ratio such as `0.3988` reads better in a sentence as `39.88%`. Add `%`
-to the end of the anchor name, `&lt;!--vmark=lines.margin%--&gt;`, and `fmt` writes
-the percent. The stored value does not change. Chapter 15 covers it.</pre><div class="out"><p>A stored ratio such as <code>0.3988</code> reads better in a sentence as <code>39.88%</code>. Add <code>%</code>
-to the end of the anchor name, <code>&#x3C;!--vmark=lines.margin%--></code>, and <code>fmt</code> writes
-the percent. The stored value does not change. Chapter 15 covers it.</p></div><pre class="src">### Put the currency outside the anchor</pre><div class="out"><h3 id="put-the-currency-outside-the-anchor">Put the currency outside the anchor</h3></div><pre class="src">```markdown
+seed.md: unchanged
+seed.md
+
+  ANCHOR  order.net_total   no number to rewrite in front of this anchor — wrap a placeholder instead, such as **0** or **_**
+
+  1 problem (0 stale, 1 error)
+</code></pre></div><pre class="src">`fmt` still reports the finding it can't fix and exits `1` — &quot;unchanged&quot; means the file, not the outcome.</pre><div class="out"><p><code>fmt</code> still reports the finding it can't fix and exits <code>1</code> — "unchanged" means the file, not the outcome.</p></div><pre class="src">`fmt` leaves the word `to` alone — it is not a number, so it does not qualify
+as a placeholder, and `fmt` never writes what it doesn't own. Wrap a
+placeholder instead, and make it bold: `**0**&lt;!--vmark=order.net_total--&gt;` or
+`**_**&lt;!--vmark=order.net_total--&gt;`. `_` is the recommended seed when the
+value has no natural placeholder of its own — it reads as &quot;fill me in&quot;
+without implying a specific number. The placeholder's content does not
+matter, digits or `_` alike: it is replaced at the binding's own width. What
+`fmt` never does is *invent* an anchor — you decide where a value appears in
+your prose.</pre><div class="out"><p><code>fmt</code> leaves the word <code>to</code> alone — it is not a number, so it does not qualify
+as a placeholder, and <code>fmt</code> never writes what it doesn't own. Wrap a
+placeholder instead, and make it bold: <code>**0**&#x3C;!--vmark=order.net_total--></code> or
+<code>**_**&#x3C;!--vmark=order.net_total--></code>. <code>_</code> is the recommended seed when the
+value has no natural placeholder of its own — it reads as "fill me in"
+without implying a specific number. The placeholder's content does not
+matter, digits or <code>_</code> alike: it is replaced at the binding's own width. What
+<code>fmt</code> never does is <em>invent</em> an anchor — you decide where a value appears in
+your prose.</p></div><pre class="src">### Print a ratio as a percent</pre><div class="out"><h3 id="print-a-ratio-as-a-percent">Print a ratio as a percent</h3></div><pre class="src">A stored ratio such as `0.3988` reads better in a sentence as `39.88%`. Add
+`|percent` to the anchor name, `&lt;!--vmark=lines.margin|percent--&gt;`, and `fmt`
+writes the percent. The stored value does not change. Chapter 15 covers it.</pre><div class="out"><p>A stored ratio such as <code>0.3988</code> reads better in a sentence as <code>39.88%</code>. Add
+<code>|percent</code> to the anchor name, <code>&#x3C;!--vmark=lines.margin|percent--></code>, and <code>fmt</code>
+writes the percent. The stored value does not change. Chapter 15 covers it.</p></div><pre class="src">### Put the currency outside the anchor</pre><div class="out"><h3 id="put-the-currency-outside-the-anchor">Put the currency outside the anchor</h3></div><pre class="src">```markdown
 **158.00**&lt;!--vmark=order.net_total--&gt; PLN     ← right
 **158.00 PLN**&lt;!--vmark=order.net_total--&gt;     ← wrong
 ```</pre><div class="out"><pre><code class="language-markdown">**158.00**&#x3C;!--vmark=order.net_total--> PLN     ← right
 **158.00 PLN**&#x3C;!--vmark=order.net_total-->     ← wrong
 </code></pre></div><pre class="src">In the second form, `PLN` is inside the value the tool owns, and the tool will
 rewrite the whole thing.</pre><div class="out"><p>In the second form, <code>PLN</code> is inside the value the tool owns, and the tool will
-rewrite the whole thing.</p></div><pre class="src">### One current limit</pre><div class="out"><h3 id="one-current-limit">One current limit</h3></div><pre class="src">Today only **numeric** anchored values are rewritten and checked. If a value is
-a string or a date, the anchor is left alone and no `STALE` is reported for it.
-Until that changes, keep strings and dates out of prose anchors, or accept that
-they are documentation rather than verified figures. Numbers — which is almost
-everything you want to anchor — are fully checked.</pre><div class="out"><p>Today only <strong>numeric</strong> anchored values are rewritten and checked. If a value is
-a string or a date, the anchor is left alone and no <code>STALE</code> is reported for it.
-Until that changes, keep strings and dates out of prose anchors, or accept that
-they are documentation rather than verified figures. Numbers — which is almost
-everything you want to anchor — are fully checked.</p></div><pre class="src">## 10. More than one table: sheets</pre><div class="out"><h2 id="10-more-than-one-table-sheets">10. More than one table: sheets</h2></div><pre class="src">A real document has several tables. Each `vmark` block names a **sheet**, and a
+rewrite the whole thing.</p></div><pre class="src">### One current limit</pre><div class="out"><h3 id="one-current-limit">One current limit</h3></div><pre class="src">**Numeric** anchored values are rewritten and checked. A string anchor that
+carries `|nbsp` is checked too (chapter 15). A plain string anchor, and any date
+anchor, is still left alone, and no `STALE` is reported for it. Keep those out
+of prose anchors, or accept that they are documentation rather than verified
+figures. Numbers — which is almost everything you want to anchor — are fully
+checked.</pre><div class="out"><p><strong>Numeric</strong> anchored values are rewritten and checked. A string anchor that
+carries <code>|nbsp</code> is checked too (chapter 15). A plain string anchor, and any date
+anchor, is still left alone, and no <code>STALE</code> is reported for it. Keep those out
+of prose anchors, or accept that they are documentation rather than verified
+figures. Numbers — which is almost everything you want to anchor — are fully
+checked.</p></div><pre class="src">## 10. More than one table: sheets</pre><div class="out"><h2 id="10-more-than-one-table-sheets">10. More than one table: sheets</h2></div><pre class="src">A real document has several tables. Each `vmark` block names a **sheet**, and a
 sheet owns the table immediately above it.</pre><div class="out"><p>A real document has several tables. Each <code>vmark</code> block names a <strong>sheet</strong>, and a
 sheet owns the table immediately above it.</p></div><pre class="src">Here is the second half of [`tutorial/order.md`](tutorial/order.md):</pre><div class="out"><p>Here is the second half of <a href="tutorial/order.md"><code>tutorial/order.md</code></a>:</p></div><pre class="src">````markdown
 | Band     | Rate |   Base |   Tax |
@@ -1654,10 +1345,12 @@ Share precision 4 = Net / SUM(Net)
 </code></pre></div><pre class="src">`SUM(Net)` collapses the column to a number, and then the division runs once per
 row. This is legal and useful.</pre><div class="out"><p><code>SUM(Net)</code> collapses the column to a number, and then the division runs once per
 row. This is legal and useful.</p></div><pre class="src">### Operators</pre><div class="out"><h3 id="operators">Operators</h3></div><pre class="src">`+` `-` `*` `/` `^`, the comparisons `==` `!=` `&lt;` `&lt;=` `&gt;` `&gt;=`, and the words
-`and`, `or`, `not`. Division by zero is a `TYPE` error, not a value: `fmt` never
-writes `Infinity` into your document.</pre><div class="out"><p><code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>^</code>, the comparisons <code>==</code> <code>!=</code> <code>&#x3C;</code> <code>&#x3C;=</code> <code>></code> <code>>=</code>, and the words
-<code>and</code>, <code>or</code>, <code>not</code>. Division by zero is a <code>TYPE</code> error, not a value: <code>fmt</code> never
-writes <code>Infinity</code> into your document.</p></div><pre class="src">`%` is not an operator. It is postfix only and belongs to a number, so that
+`and`, `or`, `not`. `⋅` is a second spelling of `*`. Division by zero is a
+`TYPE` error, not a value: `fmt` never writes `Infinity` into your document.
+Each operator also has a rule for units, which chapter 16 covers.</pre><div class="out"><p><code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>^</code>, the comparisons <code>==</code> <code>!=</code> <code>&#x3C;</code> <code>&#x3C;=</code> <code>></code> <code>>=</code>, and the words
+<code>and</code>, <code>or</code>, <code>not</code>. <code>⋅</code> is a second spelling of <code>*</code>. Division by zero is a
+<code>TYPE</code> error, not a value: <code>fmt</code> never writes <code>Infinity</code> into your document.
+Each operator also has a rule for units, which chapter 16 covers.</p></div><pre class="src">`%` is not an operator. It is postfix only and belongs to a number, so that
 `23%` can never be ambiguous. Use `MOD()` for a remainder.</pre><div class="out"><p><code>%</code> is not an operator. It is postfix only and belongs to a number, so that
 <code>23%</code> can never be ambiguous. Use <code>MOD()</code> for a remainder.</p></div><pre class="src">`|` is not an operator either. It is the absolute-value bracket, `|x|`, which
 chapter 12 covers.</pre><div class="out"><p><code>|</code> is not an operator either. It is the absolute-value bracket, <code>|x|</code>, which
@@ -2221,10 +1914,14 @@ margin precision 4 = (net_total - cost_total) / net_total
 ```
 </code></pre></div><pre class="src">`fmt` writes `0.3121` and `0.6879` into `Share`. A computed cell is always a
 plain decimal. Percent display exists only in prose.</pre><div class="out"><p><code>fmt</code> writes <code>0.3121</code> and <code>0.6879</code> into <code>Share</code>. A computed cell is always a
-plain decimal. Percent display exists only in prose.</p></div><pre class="src">### In a sentence: add `%` to the anchor</pre><div class="out"><h3 id="in-a-sentence-add-to-the-anchor">In a sentence: add <code>%</code> to the anchor</h3></div><pre class="src">*New after 0.1.6: this ships in the next release.*</pre><div class="out"><p><em>New after 0.1.6: this ships in the next release.</em></p></div><pre class="src">Put `%` directly after the name inside the anchor comment:</pre><div class="out"><p>Put <code>%</code> directly after the name inside the anchor comment:</p></div><pre class="src">```markdown
-The engagement clears a margin of **0**&lt;!--vmark=lines.margin%--&gt;, or
+plain decimal. Percent display exists only in prose.</p></div><pre class="src">### In a sentence: add `|percent` to the anchor</pre><div class="out"><h3 id="in-a-sentence-add-percent-to-the-anchor">In a sentence: add <code>|percent</code> to the anchor</h3></div><pre class="src">*New after 0.1.6: this ships in the next release.*</pre><div class="out"><p><em>New after 0.1.6: this ships in the next release.</em></p></div><pre class="src">Put `|percent` directly after the name inside the anchor comment — a
+**display rule**, one of a small closed set of named prose transforms
+(chapter 15 covers the three that ship, `percent`, `nbsp` and `unit`):</pre><div class="out"><p>Put <code>|percent</code> directly after the name inside the anchor comment — a
+<strong>display rule</strong>, one of a small closed set of named prose transforms
+(chapter 15 covers the three that ship, <code>percent</code>, <code>nbsp</code> and <code>unit</code>):</p></div><pre class="src">```markdown
+The engagement clears a margin of **0**&lt;!--vmark=lines.margin|percent--&gt;, or
 **0**&lt;!--vmark=lines.margin--&gt; as a ratio.
-```</pre><div class="out"><pre><code class="language-markdown">The engagement clears a margin of **0**&#x3C;!--vmark=lines.margin%-->, or
+```</pre><div class="out"><pre><code class="language-markdown">The engagement clears a margin of **0**&#x3C;!--vmark=lines.margin|percent-->, or
 **0**&#x3C;!--vmark=lines.margin--> as a ratio.
 </code></pre></div><pre class="src">```console
 $ visimark fmt margin.md
@@ -2232,17 +1929,17 @@ margin.md: updated 2 cells, 2 anchors
 ```</pre><div class="out"><pre><code class="language-console">$ visimark fmt margin.md
 margin.md: updated 2 cells, 2 anchors
 </code></pre></div><pre class="src">```markdown
-The engagement clears a margin of **39.88%**&lt;!--vmark=lines.margin%--&gt;, or
+The engagement clears a margin of **39.88%**&lt;!--vmark=lines.margin|percent--&gt;, or
 **0.3988**&lt;!--vmark=lines.margin--&gt; as a ratio.
-```</pre><div class="out"><pre><code class="language-markdown">The engagement clears a margin of **39.88%**&#x3C;!--vmark=lines.margin%-->, or
+```</pre><div class="out"><pre><code class="language-markdown">The engagement clears a margin of **39.88%**&#x3C;!--vmark=lines.margin|percent-->, or
 **0.3988**&#x3C;!--vmark=lines.margin--> as a ratio.
-</code></pre></div><pre class="src">Both anchors show the same stored value, `0.3988`. The `%` is a request for
+</code></pre></div><pre class="src">Both anchors show the same stored value, `0.3988`. `|percent` is a request for
 one span only: *print this one as a percent*. Nothing else changes — not the
-stored value, not any formula, not what `eval` reports.</pre><div class="out"><p>Both anchors show the same stored value, <code>0.3988</code>. The <code>%</code> is a request for
+stored value, not any formula, not what `eval` reports.</pre><div class="out"><p>Both anchors show the same stored value, <code>0.3988</code>. <code>|percent</code> is a request for
 one span only: <em>print this one as a percent</em>. Nothing else changes — not the
 stored value, not any formula, not what <code>eval</code> reports.</p></div><pre class="src">The rule is simple. `fmt` multiplies the stored value by 100, writes it with
 **two fewer decimals than the binding's width**, and adds `%`:</pre><div class="out"><p>The rule is simple. <code>fmt</code> multiplies the stored value by 100, writes it with
-<strong>two fewer decimals than the binding's width</strong>, and adds <code>%</code>:</p></div><pre class="src">| Binding | Stored | Written with `%` |
+<strong>two fewer decimals than the binding's width</strong>, and adds <code>%</code>:</p></div><pre class="src">| Binding | Stored | Written with `\|percent` |
 |---|---|---|
 | `margin precision 4 = …` | `0.3988` | `39.88%` |
 | `rate precision 3 = 12.5%` | `0.125` | `12.5%` |
@@ -2253,7 +1950,7 @@ stored value, not any formula, not what <code>eval</code> reports.</p></div><pre
 <tr>
 <th>Binding</th>
 <th>Stored</th>
-<th>Written with <code>%</code></th>
+<th>Written with <code>|percent</code></th>
 </tr>
 </thead>
 <tbody>
@@ -2288,38 +1985,40 @@ want `39.9%`, declare `precision 3`. Do not edit the text in front of the
 anchor.</pre><div class="out"><p>So the width of the binding decides how many decimals the percent shows. If you
 want <code>39.9%</code>, declare <code>precision 3</code>. Do not edit the text in front of the
 anchor.</p></div><pre class="src">### How `check` reads it</pre><div class="out"><h3 id="how-check-reads-it">How <code>check</code> reads it</h3></div><pre class="src">`check` compares numbers, not spellings. `39.88%` and `0.3988` are the same
-number, so either text is clean, with or without `%` on the anchor.</pre><div class="out"><p><code>check</code> compares numbers, not spellings. <code>39.88%</code> and <code>0.3988</code> are the same
-number, so either text is clean, with or without <code>%</code> on the anchor.</p></div><pre class="src">`fmt` is stricter: it always writes the anchor's own form. Here both spans
+number, so either text is clean, with or without `|percent` on the anchor.</pre><div class="out"><p><code>check</code> compares numbers, not spellings. <code>39.88%</code> and <code>0.3988</code> are the same
+number, so either text is clean, with or without <code>|percent</code> on the anchor.</p></div><pre class="src">`fmt` is stricter: it always writes the anchor's own form. Here both spans
 agree with the stored `0.3988`, and `check` reports nothing, but `fmt` still
 rewrites them:</pre><div class="out"><p><code>fmt</code> is stricter: it always writes the anchor's own form. Here both spans
 agree with the stored <code>0.3988</code>, and <code>check</code> reports nothing, but <code>fmt</code> still
 rewrites them:</p></div><pre class="src">```console
 $ tail -1 c.md
-A **0.3988**&lt;!--vmark=s.m%--&gt;. B **39.88%**&lt;!--vmark=s.m--&gt;.
+A **0.3988**&lt;!--vmark=s.m|percent--&gt;. B **39.88%**&lt;!--vmark=s.m--&gt;.
 $ visimark fmt c.md
 c.md: updated 2 anchors
 $ tail -1 c.md
-A **39.88%**&lt;!--vmark=s.m%--&gt;. B **0.3988**&lt;!--vmark=s.m--&gt;.
+A **39.88%**&lt;!--vmark=s.m|percent--&gt;. B **0.3988**&lt;!--vmark=s.m--&gt;.
 ```</pre><div class="out"><pre><code class="language-console">$ tail -1 c.md
-A **0.3988**&#x3C;!--vmark=s.m%-->. B **39.88%**&#x3C;!--vmark=s.m-->.
+A **0.3988**&#x3C;!--vmark=s.m|percent-->. B **39.88%**&#x3C;!--vmark=s.m-->.
 $ visimark fmt c.md
 c.md: updated 2 anchors
 $ tail -1 c.md
-A **39.88%**&#x3C;!--vmark=s.m%-->. B **0.3988**&#x3C;!--vmark=s.m-->.
-</code></pre></div><pre class="src">So if you type a percent by hand in front of an anchor without `%`, the next
-`fmt` turns it back into a decimal. The `%` belongs on the anchor, not in the
-text.</pre><div class="out"><p>So if you type a percent by hand in front of an anchor without <code>%</code>, the next
-<code>fmt</code> turns it back into a decimal. The <code>%</code> belongs on the anchor, not in the
-text.</p></div><pre class="src">A wrong number is `STALE` as usual, and the report shows the percent form:</pre><div class="out"><p>A wrong number is <code>STALE</code> as usual, and the report shows the percent form:</p></div><pre class="src">```console
+A **39.88%**&#x3C;!--vmark=s.m|percent-->. B **0.3988**&#x3C;!--vmark=s.m-->.
+</code></pre></div><pre class="src">So if you type a percent by hand in front of an anchor without `|percent`, the
+next `fmt` turns it back into a decimal. `|percent` belongs on the anchor,
+not in the text.</pre><div class="out"><p>So if you type a percent by hand in front of an anchor without <code>|percent</code>, the
+next <code>fmt</code> turns it back into a decimal. <code>|percent</code> belongs on the anchor,
+not in the text.</p></div><pre class="src">A wrong number is `STALE` as usual, and the report shows the percent form:</pre><div class="out"><p>A wrong number is <code>STALE</code> as usual, and the report shows the percent form:</p></div><pre class="src">```console
   STALE   s.rate                                      13.5% ≠ 12.5%
 ```</pre><div class="out"><pre><code class="language-console">  STALE   s.rate                                      13.5% ≠ 12.5%
-</code></pre></div><pre class="src">### What the `%` refuses</pre><div class="out"><h3 id="what-the-refuses">What the <code>%</code> refuses</h3></div><pre class="src">| You wrote | Finding |
+</code></pre></div><pre class="src">### What `|percent` refuses</pre><div class="out"><h3 id="what-percent-refuses">What <code>|percent</code> refuses</h3></div><pre class="src">| You wrote | Finding |
 |---|---|
-| `%` on a binding narrower than 2 decimals | `PRECISION` — `percent display needs precision 2 or more; a has 1` |
-| `%` on a date or a string | `TYPE` — `a % sigil is only legal on a numeric scalar` |
-| `%` on a chart image | `TYPE`, the same message |
-| `%` with a currency in the same span, such as `**$0.25**` | `UNIT` — `cannot mix a unit with percent display` |
-| a space before the `%`, as in `lines.margin %` | `ANCHOR` — the comment is malformed |</pre><div class="out"><table>
+| `\|percent` on a binding narrower than 2 decimals | `PRECISION` — `percent display needs precision 2 or more; a has 1` |
+| `\|percent` on a date or a string | `TYPE` — `a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)` |
+| `\|percent` on a chart image | `TYPE`, the same message |
+| `\|percent` with a currency in the same span, such as `**$0.25**` | `UNIT` — `cannot mix a unit with a display rule` |
+| `\|percent` with a bare, undelimited seed, as in `40.26%&lt;!--vmark=s.m\|percent--&gt;` | `ANCHOR` — `a display rule needs a delimited seed` |
+| an unrecognised name, such as `\|nope` | `ANCHOR` — `` unknown display rule `nope` `` |
+| the old `%` sigil, as in `lines.margin%` | `ANCHOR` — the comment is malformed |</pre><div class="out"><table>
 <thead>
 <tr>
 <th>You wrote</th>
@@ -2328,41 +2027,176 @@ text.</p></div><pre class="src">A wrong number is `STALE` as usual, and the repo
 </thead>
 <tbody>
 <tr>
-<td><code>%</code> on a binding narrower than 2 decimals</td>
+<td><code>|percent</code> on a binding narrower than 2 decimals</td>
 <td><code>PRECISION</code> — <code>percent display needs precision 2 or more; a has 1</code></td>
 </tr>
 <tr>
-<td><code>%</code> on a date or a string</td>
-<td><code>TYPE</code> — <code>a % sigil is only legal on a numeric scalar</code></td>
+<td><code>|percent</code> on a date or a string</td>
+<td><code>TYPE</code> — <code>a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)</code></td>
 </tr>
 <tr>
-<td><code>%</code> on a chart image</td>
+<td><code>|percent</code> on a chart image</td>
 <td><code>TYPE</code>, the same message</td>
 </tr>
 <tr>
-<td><code>%</code> with a currency in the same span, such as <code>**$0.25**</code></td>
-<td><code>UNIT</code> — <code>cannot mix a unit with percent display</code></td>
+<td><code>|percent</code> with a currency in the same span, such as <code>**$0.25**</code></td>
+<td><code>UNIT</code> — <code>cannot mix a unit with a display rule</code></td>
 </tr>
 <tr>
-<td>a space before the <code>%</code>, as in <code>lines.margin %</code></td>
+<td><code>|percent</code> with a bare, undelimited seed, as in <code>40.26%&#x3C;!--vmark=s.m|percent--></code></td>
+<td><code>ANCHOR</code> — <code>a display rule needs a delimited seed</code></td>
+</tr>
+<tr>
+<td>an unrecognised name, such as <code>|nope</code></td>
+<td><code>ANCHOR</code> — <code>unknown display rule `nope`</code></td>
+</tr>
+<tr>
+<td>the old <code>%</code> sigil, as in <code>lines.margin%</code></td>
 <td><code>ANCHOR</code> — the comment is malformed</td>
 </tr>
 </tbody>
-</table></div><pre class="src">`fmt` leaves a span alone while any of these is reported.</pre><div class="out"><p><code>fmt</code> leaves a span alone while any of these is reported.</p></div><pre class="src">Two things the tools never do: `fmt` never adds `%` to an anchor you wrote
-without one, and `infer --write` never proposes one. Whether a ratio reads
-better as a percent is your call.</pre><div class="out"><p>Two things the tools never do: <code>fmt</code> never adds <code>%</code> to an anchor you wrote
-without one, and <code>infer --write</code> never proposes one. Whether a ratio reads
-better as a percent is your call.</p></div><pre class="src">### A percent in a what-if</pre><div class="out"><h3 id="a-percent-in-a-what-if">A percent in a what-if</h3></div><pre class="src">A percent value also matters in Part 8. A `param` whose default is written as a
+</table></div><pre class="src">`fmt` leaves a span alone while any of these is reported.</pre><div class="out"><p><code>fmt</code> leaves a span alone while any of these is reported.</p></div><pre class="src">Two things the tools never do: `fmt` never adds `|percent` to an anchor you
+wrote without one, and `infer --write` never proposes one. Whether a ratio
+reads better as a percent is your call.</pre><div class="out"><p>Two things the tools never do: <code>fmt</code> never adds <code>|percent</code> to an anchor you
+wrote without one, and <code>infer --write</code> never proposes one. Whether a ratio
+reads better as a percent is your call.</p></div><pre class="src">### A percent in a what-if</pre><div class="out"><h3 id="a-percent-in-a-what-if">A percent in a what-if</h3></div><pre class="src">A percent value also matters in Part 8. A `param` whose default is written as a
 percent, such as `param vat_rate precision 2 = default 23%`, only accepts a
-percent from a scenario. The capstone (chapter 31) uses such a `param` and
-prints it with a `%` anchor.</pre><div class="out"><p>A percent value also matters in Part 8. A <code>param</code> whose default is written as a
+percent from a scenario. The capstone (chapter 32) uses such a `param` and
+prints it with a `|percent` anchor.</pre><div class="out"><p>A percent value also matters in Part 8. A <code>param</code> whose default is written as a
 percent, such as <code>param vat_rate precision 2 = default 23%</code>, only accepts a
-percent from a scenario. The capstone (chapter 31) uses such a <code>param</code> and
-prints it with a <code>%</code> anchor.</p></div><pre class="src">## 16. Currency and units</pre><div class="out"><h2 id="16-currency-and-units">16. Currency and units</h2></div><pre class="src">A currency or unit is decoration around a number. It is not part of the value,
-and `%` is not one of them (chapter 15). In prose, keep it outside the anchor
-(chapter 9).</pre><div class="out"><p>A currency or unit is decoration around a number. It is not part of the value,
-and <code>%</code> is not one of them (chapter 15). In prose, keep it outside the anchor
-(chapter 9).</p></div><pre class="src">### Decoration in a cell</pre><div class="out"><h3 id="decoration-in-a-cell">Decoration in a cell</h3></div><pre class="src">A column may carry a currency symbol or a unit:</pre><div class="out"><p>A column may carry a currency symbol or a unit:</p></div><pre class="src">```markdown
+percent from a scenario. The capstone (chapter 32) uses such a <code>param</code> and
+prints it with a <code>|percent</code> anchor.</p></div><pre class="src">### A multi-word string: add `|nbsp`</pre><div class="out"><h3 id="a-multi-word-string-add-nbsp">A multi-word string: add <code>|nbsp</code></h3></div><pre class="src">*New after 0.1.10: this ships in the next release.*</pre><div class="out"><p><em>New after 0.1.10: this ships in the next release.</em></p></div><pre class="src">A plain string anchor is never compared with its prose. Change the value and
+`check` still reports nothing:</pre><div class="out"><p>A plain string anchor is never compared with its prose. Change the value and
+<code>check</code> still reports nothing:</p></div><pre class="src">````markdown
+```vmark #s
+status = &quot;past due&quot;
+```
+
+Account status: **past due**&lt;!--vmark=s.status--&gt; as of today.
+````</pre><div class="out"><pre><code class="language-markdown">```vmark #s
+status = "past due"
+```
+
+Account status: **past due**&#x3C;!--vmark=s.status--> as of today.
+</code></pre></div><pre class="src">Add `|nbsp` and the anchor becomes an output. `fmt` writes the words joined
+with the `&amp;nbsp;` entity, which every renderer shows as the plain words, kept
+on one line:</pre><div class="out"><p>Add <code>|nbsp</code> and the anchor becomes an output. <code>fmt</code> writes the words joined
+with the <code>&#x26;nbsp;</code> entity, which every renderer shows as the plain words, kept
+on one line:</p></div><pre class="src">```markdown
+Account status: **past&amp;nbsp;due**&lt;!--vmark=s.status|nbsp--&gt; as of today.
+```</pre><div class="out"><pre><code class="language-markdown">Account status: **past&#x26;nbsp;due**&#x3C;!--vmark=s.status|nbsp--> as of today.
+</code></pre></div><pre class="src">Change `status` to `&quot;paid in full&quot;` and `check` reports the span:</pre><div class="out"><p>Change <code>status</code> to <code>"paid in full"</code> and <code>check</code> reports the span:</p></div><pre class="src">```console
+  STALE   s.status                            past&amp;nbsp;due ≠ paid&amp;nbsp;in&amp;nbsp;full
+```</pre><div class="out"><pre><code class="language-console">  STALE   s.status                            past&#x26;nbsp;due ≠ paid&#x26;nbsp;in&#x26;nbsp;full
+</code></pre></div><pre class="src">`fmt` rewrites it to `**paid&amp;nbsp;in&amp;nbsp;full**`. Before it writes, it
+re-reads the document with the new text in place, and writes only if the
+anchor still wraps exactly the stored words.</pre><div class="out"><p><code>fmt</code> rewrites it to <code>**paid&#x26;nbsp;in&#x26;nbsp;full**</code>. Before it writes, it
+re-reads the document with the new text in place, and writes only if the
+anchor still wraps exactly the stored words.</p></div><pre class="src">| You wrote | Finding |
+|---|---|
+| `\|nbsp` in a code span, as in `` `past due` `` | `ANCHOR` — `` display rule `nbsp` cannot render inside a code span `` |
+| `\|nbsp` on a value holding Markdown syntax, such as `a *b* c` | `ANCHOR` — `` display rule `nbsp` cannot write this value inside **…** and read it back unchanged — it contains Markdown syntax: * `` |
+| `\|nbsp` on an empty value | `ANCHOR` — `` display rule `nbsp` cannot write an empty value inside **…** `` |
+| `\|nbsp` on a number or a date | `TYPE` — `a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)` |</pre><div class="out"><table>
+<thead>
+<tr>
+<th>You wrote</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>|nbsp</code> in a code span, as in <code>`past due`</code></td>
+<td><code>ANCHOR</code> — <code>display rule `nbsp` cannot render inside a code span</code></td>
+</tr>
+<tr>
+<td><code>|nbsp</code> on a value holding Markdown syntax, such as <code>a *b* c</code></td>
+<td><code>ANCHOR</code> — <code>display rule `nbsp` cannot write this value inside **…** and read it back unchanged — it contains Markdown syntax: *</code></td>
+</tr>
+<tr>
+<td><code>|nbsp</code> on an empty value</td>
+<td><code>ANCHOR</code> — <code>display rule `nbsp` cannot write an empty value inside **…**</code></td>
+</tr>
+<tr>
+<td><code>|nbsp</code> on a number or a date</td>
+<td><code>TYPE</code> — <code>a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)</code></td>
+</tr>
+</tbody>
+</table></div><pre class="src">As with `|percent`, `fmt` never adds `|nbsp` to an anchor you wrote without
+one, and `infer --write` never proposes it.</pre><div class="out"><p>As with <code>|percent</code>, <code>fmt</code> never adds <code>|nbsp</code> to an anchor you wrote without
+one, and <code>infer --write</code> never proposes it.</p></div><pre class="src">### A figure with its unit: add `|unit`</pre><div class="out"><h3 id="a-figure-with-its-unit-add-unit">A figure with its unit: add <code>|unit</code></h3></div><pre class="src">*New after 0.1.11: this ships in the next release.*</pre><div class="out"><p><em>New after 0.1.11: this ships in the next release.</em></p></div><pre class="src">When a binding carries a unit (chapter 16), a plain anchor writes only the
+number, and the unit stays in the prose where `fmt` cannot see it:</pre><div class="out"><p>When a binding carries a unit (chapter 16), a plain anchor writes only the
+number, and the unit stays in the prose where <code>fmt</code> cannot see it:</p></div><pre class="src">```markdown
+Net of tax the engagement comes to **23300.00**&lt;!--vmark=lines.net_total--&gt; PLN.
+```</pre><div class="out"><pre><code class="language-markdown">Net of tax the engagement comes to **23300.00**&#x3C;!--vmark=lines.net_total--> PLN.
+</code></pre></div><pre class="src">Change the declaration to `[EUR]` and the sentence still says `PLN`. Move the
+unit inside the bold and add `|unit`, and the anchor writes both:</pre><div class="out"><p>Change the declaration to <code>[EUR]</code> and the sentence still says <code>PLN</code>. Move the
+unit inside the bold and add <code>|unit</code>, and the anchor writes both:</p></div><pre class="src">```markdown
+Net of tax the engagement comes to **23300.00 PLN**&lt;!--vmark=lines.net_total|unit--&gt;.
+```</pre><div class="out"><pre><code class="language-markdown">Net of tax the engagement comes to **23300.00 PLN**&#x3C;!--vmark=lines.net_total|unit-->.
+</code></pre></div><pre class="src">`fmt` writes the number at its write precision, one space, and the unit as
+the binding declares or derives it, in its normal spelling: `5 m²`, `50 1/s`,
+`6.0 N⋅m/s²`. You may seed the span with a placeholder such as `**_**`. When
+the total moves to `24000`, `check` reports the whole span:</pre><div class="out"><p><code>fmt</code> writes the number at its write precision, one space, and the unit as
+the binding declares or derives it, in its normal spelling: <code>5 m²</code>, <code>50 1/s</code>,
+<code>6.0 N⋅m/s²</code>. You may seed the span with a placeholder such as <code>**_**</code>. When
+the total moves to <code>24000</code>, <code>check</code> reports the whole span:</p></div><pre class="src">```console
+  STALE   lines.net_total                      23300.00 PLN ≠ 24000.00 PLN
+```</pre><div class="out"><pre><code class="language-console">  STALE   lines.net_total                      23300.00 PLN ≠ 24000.00 PLN
+</code></pre></div><pre class="src">`fmt` rewrites it to `**24000.00 PLN**`. Changing the declaration to `[EUR]`
+rewrites the unit the same way. The space is an ordinary one, so the number
+and its unit may land on two lines when the paragraph wraps.</pre><div class="out"><p><code>fmt</code> rewrites it to <code>**24000.00 PLN**</code>. Changing the declaration to <code>[EUR]</code>
+rewrites the unit the same way. The space is an ordinary one, so the number
+and its unit may land on two lines when the paragraph wraps.</p></div><pre class="src">| You wrote | Finding |
+|---|---|
+| `\|unit` on a number with no unit, or one whose units cancel (`PLN / PLN`) | `TYPE` — `a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)` |
+| `\|unit` on a string or a date | `TYPE`, the same message |
+| `\|unit` over a bare number, a wrong unit, `m^2` for `m²`, or `$23300.00` | `STALE`, and `fmt` writes the right span |
+| the same `$23300.00` or `23300.00 EUR` on an anchor **without** `\|unit` | `UNIT` — fix it by hand |
+| `\|percent` on a value with a unit | `TYPE` — `\|percent cannot render a value with a unit (PLN)` |</pre><div class="out"><table>
+<thead>
+<tr>
+<th>You wrote</th>
+<th>Finding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>|unit</code> on a number with no unit, or one whose units cancel (<code>PLN / PLN</code>)</td>
+<td><code>TYPE</code> — <code>a display rule is only legal on a value it accepts (percent: numeric only; nbsp: string only; unit: numeric with a unit)</code></td>
+</tr>
+<tr>
+<td><code>|unit</code> on a string or a date</td>
+<td><code>TYPE</code>, the same message</td>
+</tr>
+<tr>
+<td><code>|unit</code> over a bare number, a wrong unit, <code>m^2</code> for <code>m²</code>, or <code>$23300.00</code></td>
+<td><code>STALE</code>, and <code>fmt</code> writes the right span</td>
+</tr>
+<tr>
+<td>the same <code>$23300.00</code> or <code>23300.00 EUR</code> on an anchor <strong>without</strong> <code>|unit</code></td>
+<td><code>UNIT</code> — fix it by hand</td>
+</tr>
+<tr>
+<td><code>|percent</code> on a value with a unit</td>
+<td><code>TYPE</code> — <code>|percent cannot render a value with a unit (PLN)</code></td>
+</tr>
+</tbody>
+</table></div><pre class="src">A plain anchor keeps the unit you typed, in your spelling: `**5 m^2**`
+stays `m^2` when `fmt` updates the number. Only `|unit` writes the unit for
+you. `fmt` never adds `|unit` to an anchor, and `infer --write` never proposes
+it.</pre><div class="out"><p>A plain anchor keeps the unit you typed, in your spelling: <code>**5 m^2**</code>
+stays <code>m^2</code> when <code>fmt</code> updates the number. Only <code>|unit</code> writes the unit for
+you. <code>fmt</code> never adds <code>|unit</code> to an anchor, and <code>infer --write</code> never proposes
+it.</p></div><pre class="src">## 16. Currency and units</pre><div class="out"><h2 id="16-currency-and-units">16. Currency and units</h2></div><pre class="src">Two different things sit next to a number. A **decoration** is presentation:
+the `$` in `$12.50`, the ` kg` in `3.5 kg`. A **unit** is a declaration: the
+`[kg]` after a name, which says what the number measures and which arithmetic
+is legal. Keep a decoration outside an anchor in prose (chapter 9), or let
+`|unit` write the binding's unit inside the anchor for you (chapter 15).</pre><div class="out"><p>Two different things sit next to a number. A <strong>decoration</strong> is presentation:
+the <code>$</code> in <code>$12.50</code>, the <code> kg</code> in <code>3.5 kg</code>. A <strong>unit</strong> is a declaration: the
+<code>[kg]</code> after a name, which says what the number measures and which arithmetic
+is legal. Keep a decoration outside an anchor in prose (chapter 9), or let
+<code>|unit</code> write the binding's unit inside the anchor for you (chapter 15).</p></div><pre class="src">### Decoration in a cell</pre><div class="out"><h3 id="decoration-in-a-cell">Decoration in a cell</h3></div><pre class="src">A column may carry a currency symbol or a unit word:</pre><div class="out"><p>A column may carry a currency symbol or a unit word:</p></div><pre class="src">```markdown
 | Item    | Price  | Qty |    Net |
 |---------|-------:|----:|-------:|
 | Widgets | $12.50 |   4 | $50.00 |
@@ -2371,18 +2205,101 @@ and <code>%</code> is not one of them (chapter 15). In prose, keep it outside th
 |---------|-------:|----:|-------:|
 | Widgets | $12.50 |   4 | $50.00 |
 | Gadgets | $30.00 |   2 | $60.00 |
-</code></pre></div><pre class="src">VisiMark strips the `$` to compute, and puts it back when it writes. The
-decoration is **inert**: it is never converted, never propagated through a
-formula, and never given meaning.</pre><div class="out"><p>VisiMark strips the <code>$</code> to compute, and puts it back when it writes. The
-decoration is <strong>inert</strong>: it is never converted, never propagated through a
-formula, and never given meaning.</p></div><pre class="src">### One column means one thing</pre><div class="out"><h3 id="one-column-means-one-thing">One column means one thing</h3></div><pre class="src">A column holding both `$5.00` and `€4.00` is an error, not a sum:</pre><div class="out"><p>A column holding both <code>$5.00</code> and <code>€4.00</code> is an error, not a sum:</p></div><pre class="src">```console
+</code></pre></div><pre class="src">VisiMark strips the `$` to compute, and puts it back when it writes. A
+decoration on its own is never converted and never carried through a formula.</pre><div class="out"><p>VisiMark strips the <code>$</code> to compute, and puts it back when it writes. A
+decoration on its own is never converted and never carried through a formula.</p></div><pre class="src">### One column means one thing</pre><div class="out"><h3 id="one-column-means-one-thing">One column means one thing</h3></div><pre class="src">A column holding both `$5.00` and `€4.00` is an error, not a sum:</pre><div class="out"><p>A column holding both <code>$5.00</code> and <code>€4.00</code> is an error, not a sum:</p></div><pre class="src">```console
   UNIT    s.Price         · b                     &quot;€4.00&quot;
           column mixes units: $ and €
 ```</pre><div class="out"><pre><code class="language-console">  UNIT    s.Price         · b                     "€4.00"
           column mixes units: $ and €
 </code></pre></div><pre class="src">This is not fussiness. Two currencies in one column have no total, and guessing
 one would be worse than refusing.</pre><div class="out"><p>This is not fussiness. Two currencies in one column have no total, and guessing
-one would be worse than refusing.</p></div><pre class="src">### Thousands separators are refused</pre><div class="out"><h3 id="thousands-separators-are-refused">Thousands separators are refused</h3></div><pre class="src">`1,800.00` does not parse. Write `1800.00`. A comma means different things in
+one would be worse than refusing.</p></div><pre class="src">### Declare a unit on a header</pre><div class="out"><h3 id="declare-a-unit-on-a-header">Declare a unit on a header</h3></div><pre class="src">A bracket at the end of a header declares that column's unit. The name is what
+comes before it:</pre><div class="out"><p>A bracket at the end of a header declares that column's unit. The name is what
+comes before it:</p></div><pre class="src">```markdown
+| Weight [kg] | Count |
+|------------:|------:|
+|           2 |     4 |
+|           3 |     1 |
+```</pre><div class="out"><pre><code class="language-markdown">| Weight [kg] | Count |
+|------------:|------:|
+|           2 |     4 |
+|           3 |     1 |
+</code></pre></div><pre class="src">```text
+total [kg] = SUM(Weight)
+```</pre><div class="out"><pre><code class="language-text">total [kg] = SUM(Weight)
+</code></pre></div><pre class="src">The column is called `Weight`. A formula reads it as `Weight`, with no `is`
+line, exactly as it would read a header that said `Weight`. The full text,
+`&quot;Weight [kg]&quot;`, is not a name, and quoting it is `UNDEF` with a hint that
+says so:</pre><div class="out"><p>The column is called <code>Weight</code>. A formula reads it as <code>Weight</code>, with no <code>is</code>
+line, exactly as it would read a header that said <code>Weight</code>. The full text,
+<code>"Weight [kg]"</code>, is not a name, and quoting it is <code>UNDEF</code> with a hint that
+says so:</p></div><pre class="src">```console
+  UNDEF   s.w               unknown name `Weight [kg]`
+          the header's name is Weight; [kg] is its unit
+```</pre><div class="out"><pre><code class="language-console">  UNDEF   s.w               unknown name `Weight [kg]`
+          the header's name is Weight; [kg] is its unit
+</code></pre></div><pre class="src">A header whose name is not one identifier still uses `is`, and still quotes the
+name without its bracket: `&quot;Worker cost&quot; is wc` for a header
+`Worker cost [USD/node/month]`.</pre><div class="out"><p>A header whose name is not one identifier still uses <code>is</code>, and still quotes the
+name without its bracket: <code>"Worker cost" is wc</code> for a header
+<code>Worker cost [USD/node/month]</code>.</p></div><pre class="src">### Declare a unit on a binding</pre><div class="out"><h3 id="declare-a-unit-on-a-binding">Declare a unit on a binding</h3></div><pre class="src">A scalar's unit goes right after its name, before any `precision` clause:</pre><div class="out"><p>A scalar's unit goes right after its name, before any <code>precision</code> clause:</p></div><pre class="src">```text
+metabolic_rate [kcal] precision 0 = 1600
+hours          [h]                = 24
+per_hour       [kcal/h] precision 2 = metabolic_rate / hours
+```</pre><div class="out"><pre><code class="language-text">metabolic_rate [kcal] precision 0 = 1600
+hours          [h]                = 24
+per_hour       [kcal/h] precision 2 = metabolic_rate / hours
+</code></pre></div><pre class="src">`1600` and `24` carry no unit of their own, so each takes the one its line
+declares. `per_hour` is different: its right side already has a unit,
+`kcal ÷ h`, so the declaration is **checked** against it. Write
+`metabolic_rate / 24` instead and the right side derives `kcal`, which is not
+`kcal/h`:</pre><div class="out"><p><code>1600</code> and <code>24</code> carry no unit of their own, so each takes the one its line
+declares. <code>per_hour</code> is different: its right side already has a unit,
+<code>kcal ÷ h</code>, so the declaration is <strong>checked</strong> against it. Write
+<code>metabolic_rate / 24</code> instead and the right side derives <code>kcal</code>, which is not
+<code>kcal/h</code>:</p></div><pre class="src">```console
+  UNIT    s.per_hour        per_hour declares kcal/h but its formula derives kcal
+```</pre><div class="out"><pre><code class="language-console">  UNIT    s.per_hour        per_hour declares kcal/h but its formula derives kcal
+</code></pre></div><pre class="src">### How units combine</pre><div class="out"><h3 id="how-units-combine">How units combine</h3></div><pre class="src">`*` and `/` combine units: `PLN ÷ PLN/EUR` is `EUR`, `USD/node/month × node` is
+`USD/month`. `+`, `-` and every comparison need the same unit on both sides, so
+`5 [kg] + 3 [m]` does not evaluate. A literal that needs a unit can carry one,
+`Net [PLN] = Qty * Rate + 10 [PLN]`; the literal `0` matches any unit, so
+`assert variance == 0` needs nothing. `⋅` is a second spelling of `*`, handy
+inside and outside a bracket alike.</pre><div class="out"><p><code>*</code> and <code>/</code> combine units: <code>PLN ÷ PLN/EUR</code> is <code>EUR</code>, <code>USD/node/month × node</code> is
+<code>USD/month</code>. <code>+</code>, <code>-</code> and every comparison need the same unit on both sides, so
+<code>5 [kg] + 3 [m]</code> does not evaluate. A literal that needs a unit can carry one,
+<code>Net [PLN] = Qty * Rate + 10 [PLN]</code>; the literal <code>0</code> matches any unit, so
+<code>assert variance == 0</code> needs nothing. <code>⋅</code> is a second spelling of <code>*</code>, handy
+inside and outside a bracket alike.</p></div><pre class="src">A name with no bracket and no unit-bearing operand is dimensionless, and a
+dimensionless number added to a unit is a mismatch — so once a document starts
+declaring units, it declares them all the way along a calculation.</pre><div class="out"><p>A name with no bracket and no unit-bearing operand is dimensionless, and a
+dimensionless number added to a unit is a mismatch — so once a document starts
+declaring units, it declares them all the way along a calculation.</p></div><pre class="src">### Money</pre><div class="out"><h3 id="money">Money</h3></div><pre class="src">A currency is an ordinary unit, written as its code. The symbol stays in the
+prose:</pre><div class="out"><p>A currency is an ordinary unit, written as its code. The symbol stays in the
+prose:</p></div><pre class="src">```text
+tax_amount [USD] precision 2 = 1800
+```</pre><div class="out"><pre><code class="language-text">tax_amount [USD] precision 2 = 1800
+</code></pre></div><pre class="src">```markdown
+Tax comes to $**1800.00**&lt;!--vmark=s.tax_amount--&gt;.
+```</pre><div class="out"><pre><code class="language-markdown">Tax comes to $**1800.00**&#x3C;!--vmark=s.tax_amount-->.
+</code></pre></div><pre class="src">`$` is not `USD`, and VisiMark never assumes it is. Nor does a currency imply
+a precision: write `precision 2` yourself. A column declared `[USD]` refuses a
+`$` decoration in its cells, because the bracket already says what the symbol
+would.</pre><div class="out"><p><code>$</code> is not <code>USD</code>, and VisiMark never assumes it is. Nor does a currency imply
+a precision: write <code>precision 2</code> yourself. A column declared <code>[USD]</code> refuses a
+<code>$</code> decoration in its cells, because the bracket already says what the symbol
+would.</p></div><pre class="src">### Let `infer` write the rest</pre><div class="out"><h3 id="let-infer-write-the-rest">Let <code>infer</code> write the rest</h3></div><pre class="src">`visimark infer` proposes the unit each formula derives wherever nothing is
+declared, and `infer --write` adds it — ` [PLN]` after a computed column's
+header or a scalar's name, nothing else. The first write records whatever the
+formula produces, right or wrong; from the next edit on, each one is a check.
+`fmt --fix-units` respells the brackets you already have (`[kg*m^2/s^2]`
+becomes `[kg⋅m²/s²]`) and never changes what they mean.</pre><div class="out"><p><code>visimark infer</code> proposes the unit each formula derives wherever nothing is
+declared, and <code>infer --write</code> adds it — <code> [PLN]</code> after a computed column's
+header or a scalar's name, nothing else. The first write records whatever the
+formula produces, right or wrong; from the next edit on, each one is a check.
+<code>fmt --fix-units</code> respells the brackets you already have (<code>[kg*m^2/s^2]</code>
+becomes <code>[kg⋅m²/s²]</code>) and never changes what they mean.</p></div><pre class="src">### Thousands separators are refused</pre><div class="out"><h3 id="thousands-separators-are-refused">Thousands separators are refused</h3></div><pre class="src">`1,800.00` does not parse. Write `1800.00`. A comma means different things in
 different countries, and no amount of care catches that by reading.</pre><div class="out"><p><code>1,800.00</code> does not parse. Write <code>1800.00</code>. A comma means different things in
 different countries, and no amount of care catches that by reading.</p></div><pre class="src">## 17. Dates</pre><div class="out"><h2 id="17-dates">17. Dates</h2></div><pre class="src">A date is `YYYY-MM-DD`. Ten characters. ISO 8601. Nothing else is a date.</pre><div class="out"><p>A date is <code>YYYY-MM-DD</code>. Ten characters. ISO 8601. Nothing else is a date.</p></div><pre class="src">```markdown
 | Milestone | Due        |
@@ -2478,10 +2395,12 @@ string is already a string literal, so it cannot double as an operand.</pre><div
 string is already a string literal, so it cannot double as an operand.</p></div><pre class="src">### `&quot;Header text&quot; = expr` — write the column directly</pre><div class="out"><h3 id="header-text-expr-write-the-column-directly"><code>"Header text" = expr</code> — write the column directly</h3></div><pre class="src">```
 &quot;GPU-to-GPU Bandwidth (GB/s)&quot; = ROUND(bpu / GPUs * 1000, 0)
 ```</pre><div class="out"><pre><code>"GPU-to-GPU Bandwidth (GB/s)" = ROUND(bpu / GPUs * 1000, 0)
-</code></pre></div><pre class="src">Use this when you only produce that column and never read it back.</pre><div class="out"><p>Use this when you only produce that column and never read it back.</p></div><pre class="src">### Matching is exact</pre><div class="out"><h3 id="matching-is-exact">Matching is exact</h3></div><pre class="src">The quoted text must be byte-for-byte identical to the header cell's printed
-text. No trimming, no case folding. If it does not match any header, that is an
-`UNDEF` error with a suggestion — never a silently created scalar.</pre><div class="out"><p>The quoted text must be byte-for-byte identical to the header cell's printed
-text. No trimming, no case folding. If it does not match any header, that is an
+</code></pre></div><pre class="src">Use this when you only produce that column and never read it back.</pre><div class="out"><p>Use this when you only produce that column and never read it back.</p></div><pre class="src">### Matching is exact</pre><div class="out"><h3 id="matching-is-exact">Matching is exact</h3></div><pre class="src">The quoted text must be byte-for-byte identical to the header's name — its
+printed text, minus a trailing unit bracket (chapter 16), which is never part of
+a name. No trimming, no case folding. If it does not match any header, that is an
+`UNDEF` error with a suggestion — never a silently created scalar.</pre><div class="out"><p>The quoted text must be byte-for-byte identical to the header's name — its
+printed text, minus a trailing unit bracket (chapter 16), which is never part of
+a name. No trimming, no case folding. If it does not match any header, that is an
 <code>UNDEF</code> error with a suggestion — never a silently created scalar.</p></div><pre class="src">## 19. Assertions: facts that must stay true</pre><div class="out"><h2 id="19-assertions-facts-that-must-stay-true">19. Assertions: facts that must stay true</h2></div><pre class="src">Some things are not numbers to compute, but statements that must hold. A
 schedule must cover the invoice. Shares must add to 100%. A span must stay
 inside a limit.</pre><div class="out"><p>Some things are not numbers to compute, but statements that must hold. A
@@ -2519,18 +2438,18 @@ could quietly break. Rounding each instalment of a payment schedule can leave a
 few cents of remainder — an assertion is how you state which remainder is
 acceptable.</p></div><pre class="src">Here is the one from [`tutorial/capstone.md`](tutorial/capstone.md):</pre><div class="out"><p>Here is the one from <a href="tutorial/capstone.md"><code>tutorial/capstone.md</code></a>:</p></div><pre class="src">````markdown
 ```vmark #recon
-invoiced  = lines.gross_total
-scheduled = schedule.covered
-variance  = scheduled - invoiced
+invoiced  [EUR] = lines.gross_total
+scheduled [EUR] = schedule.covered
+variance  [EUR] = scheduled - invoiced
 
-assert |variance| &lt;= 0.05
+assert |variance| &lt;= 0.05 [EUR]
 ```
 ````</pre><div class="out"><pre><code class="language-markdown">```vmark #recon
-invoiced  = lines.gross_total
-scheduled = schedule.covered
-variance  = scheduled - invoiced
+invoiced  [EUR] = lines.gross_total
+scheduled [EUR] = schedule.covered
+variance  [EUR] = scheduled - invoiced
 
-assert |variance| &#x3C;= 0.05
+assert |variance| &#x3C;= 0.05 [EUR]
 ```
 </code></pre></div><pre class="src">An assertion is also the only construct in the language that states an argument
 rather than a number. That makes it the most valuable thing in the file during
@@ -2677,6 +2596,13 @@ unambiguous ones.</p></div><pre class="src">**`UNIT` — one column means two th
           column mixes units: $ and €
 ```</pre><div class="out"><pre><code class="language-console">  UNIT    s.Price         · b                     "€4.00"
           column mixes units: $ and €
+</code></pre></div><pre class="src">`UNIT` is also what units that disagree report — a declaration the formula
+does not derive, two different units added together, or a bracket that is not
+a unit (chapter 16):</pre><div class="out"><p><code>UNIT</code> is also what units that disagree report — a declaration the formula
+does not derive, two different units added together, or a bracket that is not
+a unit (chapter 16):</p></div><pre class="src">```console
+  UNIT    terms.eur_total   eur_total declares EUR but its formula derives PLN²/EUR
+```</pre><div class="out"><pre><code class="language-console">  UNIT    terms.eur_total   eur_total declares EUR but its formula derives PLN²/EUR
 </code></pre></div><pre class="src">**`UNDEF` — a formula names something that does not exist.**</pre><div class="out"><p><strong><code>UNDEF</code> — a formula names something that does not exist.</strong></p></div><pre class="src">```console
   UNDEF   s.Net             unknown name `Prise`
           did you mean `Price`?
@@ -3016,7 +2942,7 @@ judgment. This chapter is the short version;
 [`ci.md`](ci.md) is the long one, and covers annotations, pinning, other CI
 systems and how to roll this out on a repository that already has documents.</pre><div class="out"><p>The whole point of <code>check</code> is that it runs somewhere other than a human's
 judgment. This chapter is the short version;
-<a href="ci.md"><code>ci.md</code></a> is the long one, and covers annotations, pinning, other CI
+<a href="ci.html"><code>ci.md</code></a> is the long one, and covers annotations, pinning, other CI
 systems and how to roll this out on a repository that already has documents.</p></div><pre class="src">The setup is one line:</pre><div class="out"><p>The setup is one line:</p></div><pre class="src">```bash
 npx visimark check docs/*.md
 ```</pre><div class="out"><pre><code class="language-bash">npx visimark check docs/*.md
@@ -3192,6 +3118,7 @@ differently from <code>1</code>.</p></div><pre class="src">### Structured output
     &quot;tax.gross_total&quot;: &quot;194.34&quot;,
     &quot;order.Net&quot;: [&quot;50&quot;, &quot;60&quot;, &quot;48&quot;]
   },
+  &quot;units&quot;: {},
   &quot;assertions&quot;: [
     {
       &quot;sheet&quot;: &quot;tax&quot;,
@@ -3215,6 +3142,7 @@ differently from <code>1</code>.</p></div><pre class="src">### Structured output
     "tax.gross_total": "194.34",
     "order.Net": ["50", "60", "48"]
   },
+  "units": {},
   "assertions": [
     {
       "sheet": "tax",
@@ -3230,7 +3158,13 @@ differently from <code>1</code>.</p></div><pre class="src">### Structured output
 is on purpose. JSON numbers are IEEE floats, and money is not. Parse them with a
 decimal library, or keep them as strings.</pre><div class="out"><p><strong>Quantities are decimal strings, not JSON numbers.</strong> <code>"158"</code>, not <code>158</code>. This
 is on purpose. JSON numbers are IEEE floats, and money is not. Parse them with a
-decimal library, or keep them as strings.</p></div><pre class="src">**A column is an array.** A scalar is a single string.</pre><div class="out"><p><strong>A column is an array.</strong> A scalar is a single string.</p></div><pre class="src">**Assertions come with the values filled in.** `substituted` is the assertion
+decimal library, or keep them as strings.</p></div><pre class="src">**A column is an array.** A scalar is a single string.</pre><div class="out"><p><strong>A column is an array.</strong> A scalar is a single string.</p></div><pre class="src">**Units sit beside the values, never inside them.** `units` maps every name
+that has a unit to its exponents — `&quot;lines.gross_total&quot;: {&quot;PLN&quot;: 1}`,
+`&quot;s.work&quot;: {&quot;kg&quot;: 1, &quot;m&quot;: 2, &quot;s&quot;: -2}` — and is `{}` when nothing declares one,
+as here. A script never has to parse `kg⋅m²/s²` out of a string.</pre><div class="out"><p><strong>Units sit beside the values, never inside them.</strong> <code>units</code> maps every name
+that has a unit to its exponents — <code>"lines.gross_total": {"PLN": 1}</code>,
+<code>"s.work": {"kg": 1, "m": 2, "s": -2}</code> — and is <code>{}</code> when nothing declares one,
+as here. A script never has to parse <code>kg⋅m²/s²</code> out of a string.</p></div><pre class="src">**Assertions come with the values filled in.** `substituted` is the assertion
 with each name replaced by what it evaluated to. A monitoring script can report
 *why* a claim failed, not just that it did.</pre><div class="out"><p><strong>Assertions come with the values filled in.</strong> <code>substituted</code> is the assertion
 with each name replaced by what it evaluated to. A monitoring script can report
@@ -3406,9 +3340,11 @@ result, and put the edit back. That edit is the problem. It rewrites every
 figure below it, and it leaves a diff for a question nobody meant to commit.
 Forget to put it back, and the document now says something nobody decided.</p></div><pre class="src">VisiMark splits this in two. The document says **which** numbers are
 assumptions (chapter 29). `eval` answers the what-if **without writing
-anything** (chapter 30).</pre><div class="out"><p>VisiMark splits this in two. The document says <strong>which</strong> numbers are
+anything** (chapter 30). `simulate` asks a whole family of what-ifs at once,
+and still writes nothing (chapter 31).</pre><div class="out"><p>VisiMark splits this in two. The document says <strong>which</strong> numbers are
 assumptions (chapter 29). <code>eval</code> answers the what-if <strong>without writing
-anything</strong> (chapter 30).</p></div><pre class="src">## 29. Parameters: the assumptions a reader may vary</pre><div class="out"><h2 id="29-parameters-the-assumptions-a-reader-may-vary">29. Parameters: the assumptions a reader may vary</h2></div><pre class="src">The example for this part is [`tutorial/runway.md`](tutorial/runway.md), a
+anything</strong> (chapter 30). <code>simulate</code> asks a whole family of what-ifs at once,
+and still writes nothing (chapter 31).</p></div><pre class="src">## 29. Parameters: the assumptions a reader may vary</pre><div class="out"><h2 id="29-parameters-the-assumptions-a-reader-may-vary">29. Parameters: the assumptions a reader may vary</h2></div><pre class="src">The example for this part is [`tutorial/runway.md`](tutorial/runway.md), a
 small plan for how long a company's cash lasts:</pre><div class="out"><p>The example for this part is <a href="tutorial/runway.md"><code>tutorial/runway.md</code></a>, a
 small plan for how long a company's cash lasts:</p></div><pre class="src">````markdown
 | Team        | Heads |   Salary |     Cost |
@@ -3428,7 +3364,7 @@ payroll   = SUM(Cost)
 
 The team of **11**&lt;!--vmark=team.headcount--&gt; people costs
 **111240.00**&lt;!--vmark=team.payroll--&gt; PLN a month, after a
-**3.0%**&lt;!--vmark=team.raise%--&gt; raise.
+**3.0%**&lt;!--vmark=team.raise|percent--&gt; raise.
 
 ```vmark #runway
 param cash      precision 2 = default 2000000.00
@@ -3462,7 +3398,7 @@ payroll   = SUM(Cost)
 
 The team of **11**&#x3C;!--vmark=team.headcount--> people costs
 **111240.00**&#x3C;!--vmark=team.payroll--> PLN a month, after a
-**3.0%**&#x3C;!--vmark=team.raise%--> raise.
+**3.0%**&#x3C;!--vmark=team.raise|percent--> raise.
 
 ```vmark #runway
 param cash      precision 2 = default 2000000.00
@@ -3489,7 +3425,8 @@ scenario says otherwise.</em> Every part is required, in this order:</p></div><p
 - **`precision N`** — required, even where a plain scalar would derive its
   width. A value that arrives from outside has no width the document could
   work out. The width is also the limit on what a scenario may bring
-  (chapter 30).
+  (chapter 30). The one exception is a param that counts whole numbers: its
+  domain already says the width (see *Domains*, below).
 - **`default` and a number** — the value the document uses. It must be a plain
   number, such as `2`, `10500.00` or `3%`. It cannot be a formula, a name, a
   date or a string. A value you compute is an ordinary binding, not a `param`.</pre><div class="out"><ul>
@@ -3498,7 +3435,8 @@ scenario says otherwise.</em> Every part is required, in this order:</p></div><p
 <li><strong><code>precision N</code></strong> — required, even where a plain scalar would derive its
 width. A value that arrives from outside has no width the document could
 work out. The width is also the limit on what a scenario may bring
-(chapter 30).</li>
+(chapter 30). The one exception is a param that counts whole numbers: its
+domain already says the width (see <em>Domains</em>, below).</li>
 <li><strong><code>default</code> and a number</strong> — the value the document uses. It must be a plain
 number, such as <code>2</code>, <code>10500.00</code> or <code>3%</code>. It cannot be a formula, a name, a
 date or a string. A value you compute is an ordinary binding, not a <code>param</code>.</li>
@@ -3514,11 +3452,11 @@ verifies and what a reviewer reads.</p></div><pre class="src">This is the one ru
 document. A scenario is only a view of it.**</pre><div class="out"><p>This is the one rule the whole part follows from: <strong>the defaults are the
 document. A scenario is only a view of it.</strong></p></div><pre class="src">A `param` behaves like any other scalar. Formulas read it, locally or as
 `team.raise`. An assertion can read it. An anchor can show it, and the anchor
-always shows the default. Above, `**3.0%**&lt;!--vmark=team.raise%--&gt;` prints the
+always shows the default. Above, `**3.0%**&lt;!--vmark=team.raise|percent--&gt;` prints the
 default raise as a percent (chapter 15). It shows one decimal because `raise`
 is three decimals wide.</pre><div class="out"><p>A <code>param</code> behaves like any other scalar. Formulas read it, locally or as
 <code>team.raise</code>. An assertion can read it. An anchor can show it, and the anchor
-always shows the default. Above, <code>**3.0%**&#x3C;!--vmark=team.raise%--></code> prints the
+always shows the default. Above, <code>**3.0%**&#x3C;!--vmark=team.raise|percent--></code> prints the
 default raise as a percent (chapter 15). It shows one decimal because <code>raise</code>
 is three decimals wide.</p></div><pre class="src">### Choosing the width</pre><div class="out"><h3 id="choosing-the-width">Choosing the width</h3></div><pre class="src">The width is a promise about what a scenario may bring. `raise` is declared
 three decimals wide, so a scenario may ask about `5.5%` (`0.055`) but not
@@ -3623,13 +3561,19 @@ may drop to zero is `natural`; one that must keep at least one seat is
 `positive integer`. A preset alone needs no range:</pre><div class="out"><p><code>natural</code> and <code>positive integer</code> differ only at the boundary: a headcount that
 may drop to zero is <code>natural</code>; one that must keep at least one seat is
 <code>positive integer</code>. A preset alone needs no range:</p></div><pre class="src">```
-param staff_added precision 0 positive integer = default 1
-```</pre><div class="out"><pre><code>param staff_added precision 0 positive integer = default 1
-</code></pre></div><pre class="src">A preset and a range narrow to their intersection, and a range end need not be
+param staff_added positive integer = default 1
+```</pre><div class="out"><pre><code>param staff_added positive integer = default 1
+</code></pre></div><pre class="src">`integer`, `natural` and `positive integer` admit whole numbers only, so they
+are a width as well as a domain: a param with one of them and no `precision`
+clause is `precision 0`. Writing `precision 0` as well is allowed and changes
+nothing. `positive` admits fractions, so it still needs a `precision`.</pre><div class="out"><p><code>integer</code>, <code>natural</code> and <code>positive integer</code> admit whole numbers only, so they
+are a width as well as a domain: a param with one of them and no <code>precision</code>
+clause is <code>precision 0</code>. Writing <code>precision 0</code> as well is allowed and changes
+nothing. <code>positive</code> admits fractions, so it still needs a <code>precision</code>.</p></div><pre class="src">A preset and a range narrow to their intersection, and a range end need not be
 closed on both sides:</pre><div class="out"><p>A preset and a range narrow to their intersection, and a range end need not be
 closed on both sides:</p></div><pre class="src">```
-param crosssell_days precision 0 ℕ in [0, 8) = default 0
-```</pre><div class="out"><pre><code>param crosssell_days precision 0 ℕ in [0, 8) = default 0
+param crosssell_days ℕ in [0, 8) = default 0
+```</pre><div class="out"><pre><code>param crosssell_days ℕ in [0, 8) = default 0
 </code></pre></div><pre class="src">reads as *the naturals, 0 up to but not including 8* — a half-open range on a
 `natural` preset, written with the glyph. `∈` is accepted in place of `in`
 everywhere a domain clause appears, the same way `ℕ`/`ℤ`/`ℤ⁺` are accepted in
@@ -3741,7 +3685,24 @@ is evaluated:</p></div><pre class="src">```console
 ```</pre><div class="out"><pre><code class="language-console">  DOMAIN  levers.extra_hours  default 100 is not in the domain of extra_hours: integer in [0, 80]
 </code></pre></div><pre class="src">A `param` with the same name as a column of its sheet is a `DUP` error, and one
 nothing reads gets the usual `WARN`.</pre><div class="out"><p>A <code>param</code> with the same name as a column of its sheet is a <code>DUP</code> error, and one
-nothing reads gets the usual <code>WARN</code>.</p></div><pre class="src">### `param` is not a reserved word</pre><div class="out"><h3 id="param-is-not-a-reserved-word"><code>param</code> is not a reserved word</h3></div><pre class="src">`param` and `default` are only keywords in exactly this statement. `param = 5`
+nothing reads gets the usual <code>WARN</code>.</p></div><pre class="src">### A lattice names the sweep spacing</pre><div class="out"><h3 id="a-lattice-names-the-sweep-spacing">A lattice names the sweep spacing</h3></div><pre class="src">A domain says which values are legal. It does not say which of them a later
+sweep should visit. A `lattice` at the end of the domain does:</pre><div class="out"><p>A domain says which values are legal. It does not say which of them a later
+sweep should visit. A <code>lattice</code> at the end of the domain does:</p></div><pre class="src">```text
+param extra_hours precision 0 integer in [0, 80] lattice 20 = default 40
+param volume_disc precision 3 in [0%, 10%] lattice 1% = default 0%
+```</pre><div class="out"><pre><code class="language-text">param extra_hours precision 0 integer in [0, 80] lattice 20 = default 40
+param volume_disc precision 3 in [0%, 10%] lattice 1% = default 0%
+</code></pre></div><pre class="src">`extra_hours` is visited at 0, 20, 40, 60 and 80, and `volume_disc` at 0%, 1%,
+… 10%. The lattice narrows nothing: `7` is still a legal `extra_hours`, as a
+default and as a scenario value. A lattice needs a finite interval and a step
+that lands on both ends, so `lattice 3` on `[0, 10]` is a `TYPE` error at the
+declaration rather than a last point quietly dropped. `eval` and `explain` print
+the lattice beside the domain.</pre><div class="out"><p><code>extra_hours</code> is visited at 0, 20, 40, 60 and 80, and <code>volume_disc</code> at 0%, 1%,
+… 10%. The lattice narrows nothing: <code>7</code> is still a legal <code>extra_hours</code>, as a
+default and as a scenario value. A lattice needs a finite interval and a step
+that lands on both ends, so <code>lattice 3</code> on <code>[0, 10]</code> is a <code>TYPE</code> error at the
+declaration rather than a last point quietly dropped. <code>eval</code> and <code>explain</code> print
+the lattice beside the domain.</p></div><pre class="src">### `param` is not a reserved word</pre><div class="out"><h3 id="param-is-not-a-reserved-word"><code>param</code> is not a reserved word</h3></div><pre class="src">`param` and `default` are only keywords in exactly this statement. `param = 5`
 still binds a scalar called `param`, and `default = 3` still binds one called
 `default`. No older document changes meaning.</pre><div class="out"><p><code>param</code> and <code>default</code> are only keywords in exactly this statement. <code>param = 5</code>
 still binds a scalar called <code>param</code>, and <code>default = 3</code> still binds one called
@@ -4015,6 +3976,7 @@ carries a <code>defaults</code> field with <code>pass</code>, <code>fail</code> 
     &quot;runway.months&quot;: &quot;11.5&quot;,
     …
   },
+  &quot;units&quot;: {},
   &quot;assertions&quot;: [
     {
       &quot;sheet&quot;: &quot;runway&quot;,
@@ -4047,6 +4009,7 @@ carries a <code>defaults</code> field with <code>pass</code>, <code>fail</code> 
     "runway.months": "11.5",
     …
   },
+  "units": {},
   "assertions": [
     {
       "sheet": "runway",
@@ -4089,7 +4052,345 @@ the document. The scenario files are yours: keep them next to the document,
 or build them in a script.</li>
 <li><strong>Not a way to vary a formula.</strong> Only <code>param</code> values vary. The rules are the
 same in every scenario.</li>
-</ul></div><pre class="src">---</pre><div class="out"><hr></div><pre class="src"># Part 9 — Putting it together</pre><div class="out"><h1 id="part-9-putting-it-together">Part 9 — Putting it together</h1></div><pre class="src">## 31. Capstone: a quote, end to end</pre><div class="out"><h2 id="31-capstone-a-quote-end-to-end">31. Capstone: a quote, end to end</h2></div><pre class="src">Now build a real document from nothing, using everything. The finished file is
+</ul></div><pre class="src">## 31. Simulation: sweeping the parameters</pre><div class="out"><h2 id="31-simulation-sweeping-the-parameters">31. Simulation: sweeping the parameters</h2></div><pre class="src">A scenario answers one question. The questions people actually bring to a
+plan come in families. *How many people can we hire, at any raise from zero to
+six percent, and still have a year of cash?* That is twenty-eight scenarios. You
+could write twenty-eight JSON files and run `eval` twenty-eight times, but then
+the question lives in a script beside the document, and nobody reviews the
+script.</pre><div class="out"><p>A scenario answers one question. The questions people actually bring to a
+plan come in families. <em>How many people can we hire, at any raise from zero to
+six percent, and still have a year of cash?</em> That is twenty-eight scenarios. You
+could write twenty-eight JSON files and run <code>eval</code> twenty-eight times, but then
+the question lives in a script beside the document, and nobody reviews the
+script.</p></div><pre class="src">`visimark simulate` asks the whole family in one run. The document says which
+values to try and which readings it wants. The command asks every question,
+writes nothing, and prints the readings.</pre><div class="out"><p><code>visimark simulate</code> asks the whole family in one run. The document says which
+values to try and which readings it wants. The command asks every question,
+writes nothing, and prints the readings.</p></div><pre class="src">The example for this chapter is
+[`tutorial/runway-sweep.md`](tutorial/runway-sweep.md). It is the runway plan
+from chapters 29 and 30 with two `param` lines extended and one sheet added.</pre><div class="out"><p>The example for this chapter is
+<a href="tutorial/runway-sweep.md"><code>tutorial/runway-sweep.md</code></a>. It is the runway plan
+from chapters 29 and 30 with two <code>param</code> lines extended and one sheet added.</p></div><pre class="src">### Saying which values to try: `lattice`</pre><div class="out"><h3 id="saying-which-values-to-try-lattice">Saying which values to try: <code>lattice</code></h3></div><pre class="src">A domain (chapter 29) says which values a param may take. A **lattice** says
+which of them a sweep should visit:</pre><div class="out"><p>A domain (chapter 29) says which values a param may take. A <strong>lattice</strong> says
+which of them a sweep should visit:</p></div><pre class="src">````markdown
+```vmark #team
+param raise     precision 3 in [0%, 6%] lattice 2% = default 3%
+```
+
+```vmark #runway
+param new_hires precision 0 integer in [0, 6] lattice 1 = default 2
+```
+````</pre><div class="out"><pre><code class="language-markdown">```vmark #team
+param raise     precision 3 in [0%, 6%] lattice 2% = default 3%
+```
+
+```vmark #runway
+param new_hires precision 0 integer in [0, 6] lattice 1 = default 2
+```
+</code></pre></div><pre class="src">`lattice STEP` comes last in the header, before `= default`. The sweep starts
+at the low end of the domain and steps up to the high end: `raise` is visited
+at 0%, 2%, 4% and 6%, and `new_hires` at every whole number from 0 to 6.</pre><div class="out"><p><code>lattice STEP</code> comes last in the header, before <code>= default</code>. The sweep starts
+at the low end of the domain and steps up to the high end: <code>raise</code> is visited
+at 0%, 2%, 4% and 6%, and <code>new_hires</code> at every whole number from 0 to 6.</p></div><pre class="src">Three things are worth knowing.</pre><div class="out"><p>Three things are worth knowing.</p></div><pre class="src">- **It narrows nothing.** The default, 3%, is not on the lattice, and that is
+  legal. A scenario may still ask for 2.5%. The lattice is only the spacing a
+  sweep uses.
+- **The step must land exactly on the far end.** The tool never drops the last
+  point to make a step fit. `lattice 2.5%` on `[0%, 6%]` would stop at 5%, so
+  `check` refuses it:</pre><div class="out"><ul>
+<li><strong>It narrows nothing.</strong> The default, 3%, is not on the lattice, and that is
+legal. A scenario may still ask for 2.5%. The lattice is only the spacing a
+sweep uses.</li>
+<li><strong>The step must land exactly on the far end.</strong> The tool never drops the last
+point to make a step fit. <code>lattice 2.5%</code> on <code>[0%, 6%]</code> would stop at 5%, so
+<code>check</code> refuses it:</li>
+</ul></div><pre class="src">  ```text
+  TYPE    team.raise        lattice step 2.5% does not reach the end of [0%, 6%]: 6% is not a multiple of 2.5% above 0%
+  ```</pre><div class="out"><pre><code class="language-text">TYPE    team.raise        lattice step 2.5% does not reach the end of [0%, 6%]: 6% is not a multiple of 2.5% above 0%
+</code></pre></div><pre class="src">  A lattice also needs a domain with both ends, it cannot be put on a set (a
+  set already lists its points), and its step needs a width the param can
+  write. Every one of these is a `TYPE` or `PRECISION` finding from `check`.
+- **A param with no lattice is held at its default.** `cash`, `overhead` and
+  `hire_cost` are not swept. Every lattice param in the file is swept, and the
+  questions are every combination of their points: 4 × 7 = 28.</pre><div class="out"><p>A lattice also needs a domain with both ends, it cannot be put on a set (a
+set already lists its points), and its step needs a width the param can
+write. Every one of these is a <code>TYPE</code> or <code>PRECISION</code> finding from <code>check</code>.</p>
+<ul>
+<li><strong>A param with no lattice is held at its default.</strong> <code>cash</code>, <code>overhead</code> and
+<code>hire_cost</code> are not swept. Every lattice param in the file is swept, and the
+questions are every combination of their points: 4 × 7 = 28.</li>
+</ul></div><pre class="src">### Saying which readings you want: `report`</pre><div class="out"><h3 id="saying-which-readings-you-want-report">Saying which readings you want: <code>report</code></h3></div><pre class="src">A sheet asks for readings with `report` lines:</pre><div class="out"><p>A sheet asks for readings with <code>report</code> lines:</p></div><pre class="src">````markdown
+```vmark #sweep
+report ledger assertions broken
+report deltas on runway.months among all
+report gates
+report best scalar runway.new_hires direction max among feasible
+report forbidden
+```
+````</pre><div class="out"><pre><code class="language-markdown">```vmark #sweep
+report ledger assertions broken
+report deltas on runway.months among all
+report gates
+report best scalar runway.new_hires direction max among feasible
+report forbidden
+```
+</code></pre></div><pre class="src">There are six reports, and the list is closed. A document can ask for these
+six and nothing else, so a Markdown file can never make the tool run code it
+does not ship. `check` reads each line, checks its options, and resolves every
+name in it. A `report` that names a missing value is `UNDEF`, like a formula
+would be. `check` never runs a report.</pre><div class="out"><p>There are six reports, and the list is closed. A document can ask for these
+six and nothing else, so a Markdown file can never make the tool run code it
+does not ship. <code>check</code> reads each line, checks its options, and resolves every
+name in it. A <code>report</code> that names a missing value is <code>UNDEF</code>, like a formula
+would be. <code>check</code> never runs a report.</p></div><pre class="src">### Running it</pre><div class="out"><h3 id="running-it">Running it</h3></div><pre class="src">```console
+$ visimark simulate runway-sweep.md
+simulate: runway-sweep.md: 29 questions (2 lattice params)
+==&gt; runway-sweep.md &lt;==
+#sweep
+
+report ledger assertions broken
+
+  question  raise  new_hires  feasible  broken
+  base       3.0%          2  yes
+  1          0.0%          0  yes
+  2          0.0%          1  yes
+  3          0.0%          2  yes
+  4          0.0%          3  yes
+  5          0.0%          4  no        months &gt;= 12
+  6          0.0%          5  no        months &gt;= 12
+  7          0.0%          6  no        months &gt;= 12
+  8          2.0%          0  yes
+  9          2.0%          1  yes
+  10         2.0%          2  yes
+  11         2.0%          3  yes
+  12         2.0%          4  no        months &gt;= 12
+  13         2.0%          5  no        months &gt;= 12
+  14         2.0%          6  no        months &gt;= 12
+  15         4.0%          0  yes
+  16         4.0%          1  yes
+  17         4.0%          2  yes
+  18         4.0%          3  yes
+  19         4.0%          4  no        months &gt;= 12
+  20         4.0%          5  no        months &gt;= 12
+  21         4.0%          6  no        months &gt;= 12
+  22         6.0%          0  yes
+  23         6.0%          1  yes
+  24         6.0%          2  yes
+  25         6.0%          3  yes
+  26         6.0%          4  no        months &gt;= 12
+  27         6.0%          5  no        months &gt;= 12
+  28         6.0%          6  no        months &gt;= 12
+
+report deltas on runway.months among all
+
+  runway.months  base 13.1
+    low   10.1  (-3.0)  raise=6.0% new_hires=6
+    high  15.5  (+2.4)  raise=0.0% new_hires=0
+  over 28 questions
+
+report gates
+
+  28 questions
+  assert        holds  fails  faulted  base   first failure
+  months &gt;= 12     16     12        0  holds  raise=0.0% new_hires=4
+
+report best scalar runway.new_hires direction max among feasible
+
+  raise=0.0% new_hires=3
+  runway.new_hires  3  (+1 against base)
+  chosen from 16 feasible of 28 questions
+  4 questions tie; the first in grid order is shown
+
+report forbidden
+
+  new_hires = 4  every question with it breaks an assertion
+  new_hires = 5  every question with it breaks an assertion
+  new_hires = 6  every question with it breaks an assertion
+  12 of 28 questions are infeasible
+simulate: runway-sweep.md: 1 of 1 sheets ran in 48 ms
+```</pre><div class="out"><pre><code class="language-console">$ visimark simulate runway-sweep.md
+simulate: runway-sweep.md: 29 questions (2 lattice params)
+==> runway-sweep.md &#x3C;==
+#sweep
+
+report ledger assertions broken
+
+  question  raise  new_hires  feasible  broken
+  base       3.0%          2  yes
+  1          0.0%          0  yes
+  2          0.0%          1  yes
+  3          0.0%          2  yes
+  4          0.0%          3  yes
+  5          0.0%          4  no        months >= 12
+  6          0.0%          5  no        months >= 12
+  7          0.0%          6  no        months >= 12
+  8          2.0%          0  yes
+  9          2.0%          1  yes
+  10         2.0%          2  yes
+  11         2.0%          3  yes
+  12         2.0%          4  no        months >= 12
+  13         2.0%          5  no        months >= 12
+  14         2.0%          6  no        months >= 12
+  15         4.0%          0  yes
+  16         4.0%          1  yes
+  17         4.0%          2  yes
+  18         4.0%          3  yes
+  19         4.0%          4  no        months >= 12
+  20         4.0%          5  no        months >= 12
+  21         4.0%          6  no        months >= 12
+  22         6.0%          0  yes
+  23         6.0%          1  yes
+  24         6.0%          2  yes
+  25         6.0%          3  yes
+  26         6.0%          4  no        months >= 12
+  27         6.0%          5  no        months >= 12
+  28         6.0%          6  no        months >= 12
+
+report deltas on runway.months among all
+
+  runway.months  base 13.1
+    low   10.1  (-3.0)  raise=6.0% new_hires=6
+    high  15.5  (+2.4)  raise=0.0% new_hires=0
+  over 28 questions
+
+report gates
+
+  28 questions
+  assert        holds  fails  faulted  base   first failure
+  months >= 12     16     12        0  holds  raise=0.0% new_hires=4
+
+report best scalar runway.new_hires direction max among feasible
+
+  raise=0.0% new_hires=3
+  runway.new_hires  3  (+1 against base)
+  chosen from 16 feasible of 28 questions
+  4 questions tie; the first in grid order is shown
+
+report forbidden
+
+  new_hires = 4  every question with it breaks an assertion
+  new_hires = 5  every question with it breaks an assertion
+  new_hires = 6  every question with it breaks an assertion
+  12 of 28 questions are infeasible
+simulate: runway-sweep.md: 1 of 1 sheets ran in 48 ms
+</code></pre></div><pre class="src">The first stderr line says how many questions the run asks: the 28 on the grid
+plus the **base**, which is the document at its defaults. It is printed before
+any question is asked, so a sweep that is far bigger than you meant shows up
+straight away. stdout is the readings, under the sheet that asked for them.
+The last line says how many report sheets ran, and how long the file took.</pre><div class="out"><p>The first stderr line says how many questions the run asks: the 28 on the grid
+plus the <strong>base</strong>, which is the document at its defaults. It is printed before
+any question is asked, so a sweep that is far bigger than you meant shows up
+straight away. stdout is the readings, under the sheet that asked for them.
+The last line says how many report sheets ran, and how long the file took.</p></div><pre class="src">Every question is asked the way `eval --scenario` would ask it. A question is
+**feasible** when every `assert` in the document holds.</pre><div class="out"><p>Every question is asked the way <code>eval --scenario</code> would ask it. A question is
+<strong>feasible</strong> when every <code>assert</code> in the document holds.</p></div><pre class="src">- **`ledger`** is one row per question, base first. `assertions broken` adds
+  the assertions each row breaks. Here every plan with four or more hires
+  breaks the runway floor, whatever the raise.
+- **`deltas`** shows how far a value moves across the grid, from base to the
+  lowest and the highest, and which question takes it there. Runway ranges from
+  about ten months to over fifteen.
+- **`gates`** is one row per assertion: how many questions it holds in, how
+  many it fails in, and the first question that breaks it.
+- **`best`** picks the question that maximises or minimises a value.
+  `among feasible` only considers questions that break nothing. The answer here
+  is three hires. Four questions tie, one for each raise, which tells you the
+  raise does not change the answer.
+- **`forbidden`** lists the lattice points at which *every* question breaks an
+  assertion, so no other choice can save them. Four, five and six hires are out
+  at any raise on the grid.
+- **`slack`**, which this sheet does not ask for, prints for each assertion the
+  least room among the working questions and the smallest miss among the
+  questions that break only that rule. It is how close a plan sits to the edge,
+  which `best` does not say.</pre><div class="out"><ul>
+<li><strong><code>ledger</code></strong> is one row per question, base first. <code>assertions broken</code> adds
+the assertions each row breaks. Here every plan with four or more hires
+breaks the runway floor, whatever the raise.</li>
+<li><strong><code>deltas</code></strong> shows how far a value moves across the grid, from base to the
+lowest and the highest, and which question takes it there. Runway ranges from
+about ten months to over fifteen.</li>
+<li><strong><code>gates</code></strong> is one row per assertion: how many questions it holds in, how
+many it fails in, and the first question that breaks it.</li>
+<li><strong><code>best</code></strong> picks the question that maximises or minimises a value.
+<code>among feasible</code> only considers questions that break nothing. The answer here
+is three hires. Four questions tie, one for each raise, which tells you the
+raise does not change the answer.</li>
+<li><strong><code>forbidden</code></strong> lists the lattice points at which <em>every</em> question breaks an
+assertion, so no other choice can save them. Four, five and six hires are out
+at any raise on the grid.</li>
+<li><strong><code>slack</code></strong>, which this sheet does not ask for, prints for each assertion the
+least room among the working questions and the smallest miss among the
+questions that break only that rule. It is how close a plan sits to the edge,
+which <code>best</code> does not say.</li>
+</ul></div><pre class="src">### When a sheet cannot start</pre><div class="out"><h3 id="when-a-sheet-cannot-start">When a sheet cannot start</h3></div><pre class="src">If `check` finds a problem in a report line, or in a value one of its reports
+reads, that sheet cannot start. It prints `(cannot start)` under its heading,
+and stderr says why:</pre><div class="out"><p>If <code>check</code> finds a problem in a report line, or in a value one of its reports
+reads, that sheet cannot start. It prints <code>(cannot start)</code> under its heading,
+and stderr says why:</p></div><pre class="src">```text
+simulate: runway-sweep.md: #sweep cannot start: UNDEF: unknown name `runway.monhts`; did you mean `months`?
+```</pre><div class="out"><pre><code class="language-text">simulate: runway-sweep.md: #sweep cannot start: UNDEF: unknown name `runway.monhts`; did you mean `months`?
+</code></pre></div><pre class="src">The rest of the file still runs. If a lattice itself is broken, no grid can be
+built, so every report sheet in that file is stopped.</pre><div class="out"><p>The rest of the file still runs. If a lattice itself is broken, no grid can be
+built, so every report sheet in that file is stopped.</p></div><pre class="src">A question can also be **faulted**. That happens when something the readings
+need cannot be computed for that one question, such as a division by zero at
+one corner of the grid. The ledger marks it `faulted`, and `best` and `deltas`
+leave it out. A faulted question is a reading, not a failure of the command.</pre><div class="out"><p>A question can also be <strong>faulted</strong>. That happens when something the readings
+need cannot be computed for that one question, such as a division by zero at
+one corner of the grid. The ledger marks it <code>faulted</code>, and <code>best</code> and <code>deltas</code>
+leave it out. A faulted question is a reading, not a failure of the command.</p></div><pre class="src">### Exit codes, on purpose different from `check`</pre><div class="out"><h3 id="exit-codes-on-purpose-different-from-check">Exit codes, on purpose different from <code>check</code></h3></div><pre class="src">| Exit | When |
+|---|---|
+| `0` | Every sheet that could start printed its readings, whatever its assertions found |
+| `1` | No file has a `report` statement, or a sheet could not start and you passed `--fail-on-fault` |
+| `2` | A file could not be read, or the command line is wrong |</pre><div class="out"><table>
+<thead>
+<tr>
+<th>Exit</th>
+<th>When</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0</code></td>
+<td>Every sheet that could start printed its readings, whatever its assertions found</td>
+</tr>
+<tr>
+<td><code>1</code></td>
+<td>No file has a <code>report</code> statement, or a sheet could not start and you passed <code>--fail-on-fault</code></td>
+</tr>
+<tr>
+<td><code>2</code></td>
+<td>A file could not be read, or the command line is wrong</td>
+</tr>
+</tbody>
+</table></div><pre class="src">A failed assertion does not fail `simulate`. Infeasible questions are the
+point of a sweep, in the same way `eval` still prints values when an assertion
+is false. If you want a build to stop when a report sheet cannot run, pass
+`--fail-on-fault`.</pre><div class="out"><p>A failed assertion does not fail <code>simulate</code>. Infeasible questions are the
+point of a sweep, in the same way <code>eval</code> still prints values when an assertion
+is false. If you want a build to stop when a report sheet cannot run, pass
+<code>--fail-on-fault</code>.</p></div><pre class="src">`simulate` takes several files and prints a `==&gt; FILE &lt;==` header for each,
+separated by `---`. A long sweep can show its progress with `--progress`,
+which writes a `question i of N` line to stderr. That line is rewritten in
+place on a terminal, and printed at every tenth of the run in a CI log.</pre><div class="out"><p><code>simulate</code> takes several files and prints a <code>==> FILE &#x3C;==</code> header for each,
+separated by <code>---</code>. A long sweep can show its progress with <code>--progress</code>,
+which writes a <code>question i of N</code> line to stderr. That line is rewritten in
+place on a terminal, and printed at every tenth of the run in a CI log.</p></div><pre class="src">### What simulate does not do</pre><div class="out"><h3 id="what-simulate-does-not-do">What simulate does not do</h3></div><pre class="src">- **It writes nothing.** No cell, anchor or chart changes. To adopt a value
+  the sweep found, edit the default and run `fmt`, exactly as in chapter 30.
+- **It has no `--json`.** The readings are text for people. For a single value
+  a machine needs, use `eval --scenario`.
+- **It has no limit.** A grid of a million questions will be asked, one at a
+  time. The count line tells you how big the run is before it starts.</pre><div class="out"><ul>
+<li><strong>It writes nothing.</strong> No cell, anchor or chart changes. To adopt a value
+the sweep found, edit the default and run <code>fmt</code>, exactly as in chapter 30.</li>
+<li><strong>It has no <code>--json</code>.</strong> The readings are text for people. For a single value
+a machine needs, use <code>eval --scenario</code>.</li>
+<li><strong>It has no limit.</strong> A grid of a million questions will be asked, one at a
+time. The count line tells you how big the run is before it starts.</li>
+</ul></div><pre class="src">[`example-battery-storage.md`](example-battery-storage.md) is the large worked
+case: five levers, 577 questions, four lender covenants and five of the six reports,
+in a project-finance model of a grid-scale battery.</pre><div class="out"><p><a href="example-battery-storage.md"><code>example-battery-storage.md</code></a> is the large worked
+case: five levers, 577 questions, four lender covenants and five of the six reports,
+in a project-finance model of a grid-scale battery.</p></div><pre class="src">How to design a sweep from scratch, how to read each report, and how to act on
+what it finds is the subject of its own guide, [`simulate.md`](simulate.md).</pre><div class="out"><p>How to design a sweep from scratch, how to read each report, and how to act on
+what it finds is the subject of its own guide, <a href="simulate.html"><code>simulate.md</code></a>.</p></div><pre class="src">---</pre><div class="out"><hr></div><pre class="src"># Part 9 — Putting it together</pre><div class="out"><h1 id="part-9-putting-it-together">Part 9 — Putting it together</h1></div><pre class="src">## 32. Capstone: a quote, end to end</pre><div class="out"><h2 id="32-capstone-a-quote-end-to-end">32. Capstone: a quote, end to end</h2></div><pre class="src">Now build a real document from nothing, using everything. The finished file is
 [`tutorial/capstone.md`](tutorial/capstone.md). It is a consulting quote with
 line items, VAT, a payment schedule derived from the total, a reconciliation
 that proves the instalments add up, and a VAT rate you can ask what-if
@@ -4097,60 +4398,62 @@ questions about.</pre><div class="out"><p>Now build a real document from nothing
 <a href="tutorial/capstone.md"><code>tutorial/capstone.md</code></a>. It is a consulting quote with
 line items, VAT, a payment schedule derived from the total, a reconciliation
 that proves the instalments add up, and a VAT rate you can ask what-if
-questions about.</p></div><pre class="src">Follow along. Every command is shown.</pre><div class="out"><p>Follow along. Every command is shown.</p></div><pre class="src">### Step 1 — the table, inputs only</pre><div class="out"><h3 id="step-1-the-table-inputs-only">Step 1 — the table, inputs only</h3></div><pre class="src">The header is written for the reader, not for the tool. Do not rename it.</pre><div class="out"><p>The header is written for the reader, not for the tool. Do not rename it.</p></div><pre class="src">```markdown
-| Stage            | Effort (man-days)    |    Rate |   Net |   VAT | Gross |
-|------------------|---------------------:|--------:|------:|------:|------:|
-| Discovery        |                    6 |  900.00 |  0.00 |  0.00 |  0.00 |
-| Schema mapping   |                   14 |  850.00 |  0.00 |  0.00 |  0.00 |
-| Migration runs   |                    9 |  850.00 |  0.00 |  0.00 |  0.00 |
-| Cutover support  |                    4 | 1100.00 |  0.00 |  0.00 |  0.00 |
-```</pre><div class="out"><pre><code class="language-markdown">| Stage            | Effort (man-days)    |    Rate |   Net |   VAT | Gross |
-|------------------|---------------------:|--------:|------:|------:|------:|
-| Discovery        |                    6 |  900.00 |  0.00 |  0.00 |  0.00 |
-| Schema mapping   |                   14 |  850.00 |  0.00 |  0.00 |  0.00 |
-| Migration runs   |                    9 |  850.00 |  0.00 |  0.00 |  0.00 |
-| Cutover support  |                    4 | 1100.00 |  0.00 |  0.00 |  0.00 |
+questions about.</p></div><pre class="src">Follow along. Every command is shown.</pre><div class="out"><p>Follow along. Every command is shown.</p></div><pre class="src">### Step 1 — the table, inputs only</pre><div class="out"><h3 id="step-1-the-table-inputs-only">Step 1 — the table, inputs only</h3></div><pre class="src">```markdown
+| Stage            | Effort [mandays] | Rate [EUR/mandays] | Net [EUR] | VAT [EUR] | Gross [EUR] |
+|------------------|------------------:|--------------------:|----------:|----------:|------------:|
+| Discovery        |                 6 |               900.00 |      0.00 |      0.00 |        0.00 |
+| Schema mapping   |                14 |               850.00 |      0.00 |      0.00 |        0.00 |
+| Migration runs   |                 9 |               850.00 |      0.00 |      0.00 |        0.00 |
+| Cutover support  |                 4 |              1100.00 |      0.00 |      0.00 |        0.00 |
+```</pre><div class="out"><pre><code class="language-markdown">| Stage            | Effort [mandays] | Rate [EUR/mandays] | Net [EUR] | VAT [EUR] | Gross [EUR] |
+|------------------|------------------:|--------------------:|----------:|----------:|------------:|
+| Discovery        |                 6 |               900.00 |      0.00 |      0.00 |        0.00 |
+| Schema mapping   |                14 |               850.00 |      0.00 |      0.00 |        0.00 |
+| Migration runs   |                 9 |               850.00 |      0.00 |      0.00 |        0.00 |
+| Cutover support  |                 4 |              1100.00 |      0.00 |      0.00 |        0.00 |
 </code></pre></div><pre class="src">Three inputs, three placeholders. Leave room in the computed columns so the
 table still lines up after `fmt`.</pre><div class="out"><p>Three inputs, three placeholders. Leave room in the computed columns so the
 table still lines up after <code>fmt</code>.</p></div><pre class="src">### Step 2 — the block</pre><div class="out"><h3 id="step-2-the-block">Step 2 — the block</h3></div><pre class="src">````markdown
 ```vmark #lines
-&quot;Effort (man-days)&quot; is days
-
 param vat_rate precision 2 = default 23%
 
-Net   = days * Rate
+Net   = Effort * Rate
 VAT   = ROUND(Net * vat_rate, 2)
 Gross = Net + VAT
 
-effort_total = SUM(days)
-net_total    = SUM(Net)
-vat_total    = SUM(VAT)
-gross_total  = SUM(Gross)
-day_rate_avg precision 2 = net_total / effort_total
+effort_total [mandays]                 = SUM(Effort)
+net_total    [EUR]                     = SUM(Net)
+vat_total    [EUR]                     = SUM(VAT)
+gross_total  [EUR]                     = SUM(Gross)
+day_rate_avg [EUR/mandays] precision 2 = net_total / effort_total
 ```
 ````</pre><div class="out"><pre><code class="language-markdown">```vmark #lines
-"Effort (man-days)" is days
-
 param vat_rate precision 2 = default 23%
 
-Net   = days * Rate
+Net   = Effort * Rate
 VAT   = ROUND(Net * vat_rate, 2)
 Gross = Net + VAT
 
-effort_total = SUM(days)
-net_total    = SUM(Net)
-vat_total    = SUM(VAT)
-gross_total  = SUM(Gross)
-day_rate_avg precision 2 = net_total / effort_total
+effort_total [mandays]                 = SUM(Effort)
+net_total    [EUR]                     = SUM(Net)
+vat_total    [EUR]                     = SUM(VAT)
+gross_total  [EUR]                     = SUM(Gross)
+day_rate_avg [EUR/mandays] precision 2 = net_total / effort_total
 ```
-</code></pre></div><pre class="src">Five decisions are visible here, and each one is a chapter you have read:</pre><div class="out"><p>Five decisions are visible here, and each one is a chapter you have read:</p></div><pre class="src">- The alias (chapter 18) lets the header stay as written.
+</code></pre></div><pre class="src">Five decisions are visible here, and each one is a chapter you have read:</pre><div class="out"><p>Five decisions are visible here, and each one is a chapter you have read:</p></div><pre class="src">- Effort, rate and every money value carry a unit (chapter 16):
+  `[mandays]` and `[EUR]` keep a day count from ever being added to a cost, on
+  purpose rather than by luck. `Rate` and `day_rate_avg` both declare
+  `EUR/mandays`, the same thing read two different ways.
 - The VAT rate is a `param` (chapter 29). It is 23% in the document, and a
   what-if run may try another rate. Its width, 2, allows any whole percent.
 - `ROUND(…, 2)` on VAT (chapter 14) keeps money at two decimals, as a stated
   decision rather than an accident of widths.
 - `day_rate_avg` divides, so it declares its width (chapter 14).
 - Every total is a scalar, not a row (chapter 8).</pre><div class="out"><ul>
-<li>The alias (chapter 18) lets the header stay as written.</li>
+<li>Effort, rate and every money value carry a unit (chapter 16):
+<code>[mandays]</code> and <code>[EUR]</code> keep a day count from ever being added to a cost, on
+purpose rather than by luck. <code>Rate</code> and <code>day_rate_avg</code> both declare
+<code>EUR/mandays</code>, the same thing read two different ways.</li>
 <li>The VAT rate is a <code>param</code> (chapter 29). It is 23% in the document, and a
 what-if run may try another rate. Its width, 2, allows any whole percent.</li>
 <li><code>ROUND(…, 2)</code> on VAT (chapter 14) keeps money at two decimals, as a stated
@@ -4159,72 +4462,84 @@ decision rather than an accident of widths.</li>
 <li>Every total is a scalar, not a row (chapter 8).</li>
 </ul></div><pre class="src">### Step 3 — the prose, with anchors</pre><div class="out"><h3 id="step-3-the-prose-with-anchors-1">Step 3 — the prose, with anchors</h3></div><pre class="src">```markdown
 The engagement is **0**&lt;!--vmark=lines.effort_total--&gt; man-days at an
-average of **0.00**&lt;!--vmark=lines.day_rate_avg--&gt; PLN per day. Net of tax it
-comes to **0.00**&lt;!--vmark=lines.net_total--&gt; PLN. VAT at
-**0**&lt;!--vmark=lines.vat_rate%--&gt; adds **0.00**&lt;!--vmark=lines.vat_total--&gt;
-PLN, giving a total of **0.00**&lt;!--vmark=lines.gross_total--&gt; PLN gross.
+average of **0.00**&lt;!--vmark=lines.day_rate_avg--&gt; EUR per day. Net of tax it
+comes to **0.00**&lt;!--vmark=lines.net_total--&gt; EUR. VAT at
+**0**&lt;!--vmark=lines.vat_rate|percent--&gt; adds **0.00**&lt;!--vmark=lines.vat_total--&gt;
+EUR, giving a total of **0.00**&lt;!--vmark=lines.gross_total--&gt; EUR gross.
 ```</pre><div class="out"><pre><code class="language-markdown">The engagement is **0**&#x3C;!--vmark=lines.effort_total--> man-days at an
-average of **0.00**&#x3C;!--vmark=lines.day_rate_avg--> PLN per day. Net of tax it
-comes to **0.00**&#x3C;!--vmark=lines.net_total--> PLN. VAT at
-**0**&#x3C;!--vmark=lines.vat_rate%--> adds **0.00**&#x3C;!--vmark=lines.vat_total-->
-PLN, giving a total of **0.00**&#x3C;!--vmark=lines.gross_total--> PLN gross.
-</code></pre></div><pre class="src">Currency stays outside the anchors (chapter 9). The rate is not typed into the
-sentence: the `%` anchor prints the `param` as a percent (chapter 15), so the
-sentence cannot disagree with the rate the formulas use.</pre><div class="out"><p>Currency stays outside the anchors (chapter 9). The rate is not typed into the
-sentence: the <code>%</code> anchor prints the <code>param</code> as a percent (chapter 15), so the
-sentence cannot disagree with the rate the formulas use.</p></div><pre class="src">### Step 4 — the schedule, a second sheet</pre><div class="out"><h3 id="step-4-the-schedule-a-second-sheet">Step 4 — the schedule, a second sheet</h3></div><pre class="src">````markdown
-| Milestone        | Share | Amount | Due        |
-|------------------|------:|-------:|------------|
-| Signature        |   25% |   0.00 | 2026-10-01 |
-| Schema sign-off  |   45% |   0.00 | 2026-11-16 |
-| Cutover accepted |   30% |   0.00 | 2027-01-15 |
+average of **0.00**&#x3C;!--vmark=lines.day_rate_avg--> EUR per day. Net of tax it
+comes to **0.00**&#x3C;!--vmark=lines.net_total--> EUR. VAT at
+**0**&#x3C;!--vmark=lines.vat_rate|percent--> adds **0.00**&#x3C;!--vmark=lines.vat_total-->
+EUR, giving a total of **0.00**&#x3C;!--vmark=lines.gross_total--> EUR gross.
+</code></pre></div><pre class="src">Currency stays outside the anchors (chapter 9) — the unit bracket on
+`gross_total` is a declaration the engine checks, not a symbol for the prose
+to print. The rate is not typed into the sentence either: the `%` anchor
+prints the `param` as a percent (chapter 15), so the sentence cannot disagree
+with the rate the formulas use.</pre><div class="out"><p>Currency stays outside the anchors (chapter 9) — the unit bracket on
+<code>gross_total</code> is a declaration the engine checks, not a symbol for the prose
+to print. The rate is not typed into the sentence either: the <code>%</code> anchor
+prints the <code>param</code> as a percent (chapter 15), so the sentence cannot disagree
+with the rate the formulas use.</p></div><pre class="src">### Step 4 — the schedule, a second sheet</pre><div class="out"><h3 id="step-4-the-schedule-a-second-sheet">Step 4 — the schedule, a second sheet</h3></div><pre class="src">````markdown
+| Milestone        | Share | Amount [EUR] | Due        |
+|------------------|------:|-------------:|------------|
+| Signature        |   25% |         0.00 | 2026-10-01 |
+| Schema sign-off  |   45% |         0.00 | 2026-11-16 |
+| Cutover accepted |   30% |         0.00 | 2027-01-15 |
 
 ```vmark #schedule
 Amount = ROUND(Share * lines.gross_total, 2)
 
-covered  = SUM(Amount)
+covered   [EUR]       = SUM(Amount)
 share_sum precision 2 = SUM(Share)
 
 assert share_sum == 1
 ```
-````</pre><div class="out"><pre><code class="language-markdown">| Milestone        | Share | Amount | Due        |
-|------------------|------:|-------:|------------|
-| Signature        |   25% |   0.00 | 2026-10-01 |
-| Schema sign-off  |   45% |   0.00 | 2026-11-16 |
-| Cutover accepted |   30% |   0.00 | 2027-01-15 |
+````</pre><div class="out"><pre><code class="language-markdown">| Milestone        | Share | Amount [EUR] | Due        |
+|------------------|------:|-------------:|------------|
+| Signature        |   25% |         0.00 | 2026-10-01 |
+| Schema sign-off  |   45% |         0.00 | 2026-11-16 |
+| Cutover accepted |   30% |         0.00 | 2027-01-15 |
 
 ```vmark #schedule
 Amount = ROUND(Share * lines.gross_total, 2)
 
-covered  = SUM(Amount)
+covered   [EUR]       = SUM(Amount)
 share_sum precision 2 = SUM(Share)
 
 assert share_sum == 1
 ```
-</code></pre></div><pre class="src">`lines.gross_total` crosses sheets and is qualified (chapter 10). Dates are ISO
-(chapter 17). The assertion says the shares must be a whole (chapter 19).</pre><div class="out"><p><code>lines.gross_total</code> crosses sheets and is qualified (chapter 10). Dates are ISO
-(chapter 17). The assertion says the shares must be a whole (chapter 19).</p></div><pre class="src">### Step 5 — the reconciliation, a sheet with no table</pre><div class="out"><h3 id="step-5-the-reconciliation-a-sheet-with-no-table">Step 5 — the reconciliation, a sheet with no table</h3></div><pre class="src">````markdown
+</code></pre></div><pre class="src">`lines.gross_total` crosses sheets and is qualified (chapter 10); its unit
+crosses with it, so `Amount` is checked as `EUR` without saying so again.
+Dates are ISO (chapter 17). The assertion says the shares must be a whole
+(chapter 19).</pre><div class="out"><p><code>lines.gross_total</code> crosses sheets and is qualified (chapter 10); its unit
+crosses with it, so <code>Amount</code> is checked as <code>EUR</code> without saying so again.
+Dates are ISO (chapter 17). The assertion says the shares must be a whole
+(chapter 19).</p></div><pre class="src">### Step 5 — the reconciliation, a sheet with no table</pre><div class="out"><h3 id="step-5-the-reconciliation-a-sheet-with-no-table">Step 5 — the reconciliation, a sheet with no table</h3></div><pre class="src">````markdown
 ```vmark #recon
-invoiced  = lines.gross_total
-scheduled = schedule.covered
-variance  = scheduled - invoiced
+invoiced  [EUR] = lines.gross_total
+scheduled [EUR] = schedule.covered
+variance  [EUR] = scheduled - invoiced
 
-assert |variance| &lt;= 0.05
+assert |variance| &lt;= 0.05 [EUR]
 ```
 ````</pre><div class="out"><pre><code class="language-markdown">```vmark #recon
-invoiced  = lines.gross_total
-scheduled = schedule.covered
-variance  = scheduled - invoiced
+invoiced  [EUR] = lines.gross_total
+scheduled [EUR] = schedule.covered
+variance  [EUR] = scheduled - invoiced
 
-assert |variance| &#x3C;= 0.05
+assert |variance| &#x3C;= 0.05 [EUR]
 ```
-</code></pre></div><pre class="src">Rounding each instalment can leave a few grosz of remainder. The tolerance is
-written down where a reviewer can argue with it, instead of being assumed.
-`|variance|` is the absolute value, written the way a reader expects
-(chapter 12).</pre><div class="out"><p>Rounding each instalment can leave a few grosz of remainder. The tolerance is
-written down where a reviewer can argue with it, instead of being assumed.
-<code>|variance|</code> is the absolute value, written the way a reader expects
-(chapter 12).</p></div><pre class="src">### Step 6 — fill it in</pre><div class="out"><h3 id="step-6-fill-it-in">Step 6 — fill it in</h3></div><pre class="src">```console
+</code></pre></div><pre class="src">Rounding each instalment can leave a few cents of remainder. The tolerance is
+written down where a reviewer can argue with it, instead of being assumed —
+and it carries the same unit as the `variance` it is compared against
+(chapter 16), so a tolerance typed in the wrong column would be a `UNIT` error
+rather than a silent pass. `|variance|` is the absolute value, written the way
+a reader expects (chapter 12).</pre><div class="out"><p>Rounding each instalment can leave a few cents of remainder. The tolerance is
+written down where a reviewer can argue with it, instead of being assumed —
+and it carries the same unit as the <code>variance</code> it is compared against
+(chapter 16), so a tolerance typed in the wrong column would be a <code>UNIT</code> error
+rather than a silent pass. <code>|variance|</code> is the absolute value, written the way
+a reader expects (chapter 12).</p></div><pre class="src">### Step 6 — fill it in</pre><div class="out"><h3 id="step-6-fill-it-in">Step 6 — fill it in</h3></div><pre class="src">```console
 $ visimark fmt capstone.md
 capstone.md: updated 15 cells, 10 anchors
 
@@ -4243,10 +4558,10 @@ capstone.md
 $ visimark check capstone.md
 capstone.md
 
-  STALE   lines.Net       · Schema mapping         11900.00 ≠ 13600.00   days * Rate
+  STALE   lines.Net       · Schema mapping         11900.00 ≠ 13600.00   Effort * Rate
   STALE   lines.VAT       · Schema mapping          2737.00 ≠ 3128.00    ROUND(Net * vat_rate, 2)
   STALE   lines.Gross     · Schema mapping         14637.00 ≠ 16728.00   Net + VAT
-  STALE   lines.effort_total                             33 ≠ 35         SUM(days)
+  STALE   lines.effort_total                             33 ≠ 35         SUM(Effort)
   STALE   lines.net_total                          29350.00 ≠ 31050.00   SUM(Net)
   STALE   lines.vat_total                           6750.50 ≠ 7141.50    SUM(VAT)
   STALE   lines.gross_total                        36100.50 ≠ 38191.50   SUM(Gross)
@@ -4263,10 +4578,10 @@ capstone.md
 ```</pre><div class="out"><pre><code class="language-console">$ visimark check capstone.md
 capstone.md
 
-  STALE   lines.Net       · Schema mapping         11900.00 ≠ 13600.00   days * Rate
+  STALE   lines.Net       · Schema mapping         11900.00 ≠ 13600.00   Effort * Rate
   STALE   lines.VAT       · Schema mapping          2737.00 ≠ 3128.00    ROUND(Net * vat_rate, 2)
   STALE   lines.Gross     · Schema mapping         14637.00 ≠ 16728.00   Net + VAT
-  STALE   lines.effort_total                             33 ≠ 35         SUM(days)
+  STALE   lines.effort_total                             33 ≠ 35         SUM(Effort)
   STALE   lines.net_total                          29350.00 ≠ 31050.00   SUM(Net)
   STALE   lines.vat_total                           6750.50 ≠ 7141.50    SUM(VAT)
   STALE   lines.gross_total                        36100.50 ≠ 38191.50   SUM(Gross)
@@ -4299,8 +4614,8 @@ capstone.md
   ASSERT  #schedule       share_sum == 1
           1.05 == 1   is false
 
-  ASSERT  #recon          |variance| &lt;= 0.05
-          |1805.04| &lt;= 0.05   is false
+  ASSERT  #recon          |variance| &lt;= 0.05 [EUR]
+          |1805.04| &lt;= 0.05 [EUR]   is false
 
   9 problems (7 stale, 2 errors)
 ```</pre><div class="out"><pre><code class="language-console">$ visimark check capstone.md
@@ -4315,17 +4630,17 @@ capstone.md
   ASSERT  #schedule       share_sum == 1
           1.05 == 1   is false
 
-  ASSERT  #recon          |variance| &#x3C;= 0.05
-          |1805.04| &#x3C;= 0.05   is false
+  ASSERT  #recon          |variance| &#x3C;= 0.05 [EUR]
+          |1805.04| &#x3C;= 0.05 [EUR]   is false
 
   9 problems (7 stale, 2 errors)
 </code></pre></div><pre class="src">This is the important difference. `fmt` would happily repair all seven `STALE`
 findings, and the document would then be internally consistent — and still
 wrong, because the shares add to 105% and the schedule over-collects by 1805.04
-PLN.</pre><div class="out"><p>This is the important difference. <code>fmt</code> would happily repair all seven <code>STALE</code>
+EUR.</pre><div class="out"><p>This is the important difference. <code>fmt</code> would happily repair all seven <code>STALE</code>
 findings, and the document would then be internally consistent — and still
 wrong, because the shares add to 105% and the schedule over-collects by 1805.04
-PLN.</p></div><pre class="src">The two assertions survive `fmt` and keep failing. They are the part of the
+EUR.</p></div><pre class="src">The two assertions survive `fmt` and keep failing. They are the part of the
 document that says what *should* be true, rather than what is.</pre><div class="out"><p>The two assertions survive <code>fmt</code> and keep failing. They are the part of the
 document that says what <em>should</em> be true, rather than what is.</p></div><pre class="src">### Step 9 — put it in CI</pre><div class="out"><h3 id="step-9-put-it-in-ci">Step 9 — put it in CI</h3></div><pre class="src">```yaml
 - uses: michal-niedzwiedzki/visimark@v0.1.5
@@ -4349,41 +4664,41 @@ come to then? Do not edit the rate. Ask:</p></div><pre class="src">```console
 $ cat reverse-charge.json
 { &quot;vat_rate&quot;: &quot;0%&quot; }
 $ visimark eval --scenario reverse-charge.json capstone.md
-lines.vat_rate      0
-lines.effort_total  33
-lines.net_total     29350
-lines.vat_total     0
-lines.gross_total   29350
-lines.day_rate_avg  889.39
-schedule.covered    29350
-schedule.share_sum  1
-recon.invoiced      29350
-recon.scheduled     29350
-recon.variance      0
-lines.Net           5400, 11900, 7650, 4400
-lines.VAT           0, 0, 0, 0
-lines.Gross         5400, 11900, 7650, 4400
-schedule.Amount     7337.5, 13207.5, 8805
+lines.vat_rate                    0
+lines.effort_total [mandays]      33
+lines.net_total [EUR]             29350
+lines.vat_total [EUR]             0
+lines.gross_total [EUR]           29350
+lines.day_rate_avg [EUR/mandays]  889.39
+schedule.covered [EUR]            29350
+schedule.share_sum                1
+recon.invoiced [EUR]              29350
+recon.scheduled [EUR]             29350
+recon.variance [EUR]              0
+lines.Net [EUR]                   5400, 11900, 7650, 4400
+lines.VAT [EUR]                   0, 0, 0, 0
+lines.Gross [EUR]                 5400, 11900, 7650, 4400
+schedule.Amount [EUR]             7337.5, 13207.5, 8805
 scenario: reverse-charge.json
   lines.vat_rate  0  scenario  (default 0.23)
 ```</pre><div class="out"><pre><code class="language-console">$ cat reverse-charge.json
 { "vat_rate": "0%" }
 $ visimark eval --scenario reverse-charge.json capstone.md
-lines.vat_rate      0
-lines.effort_total  33
-lines.net_total     29350
-lines.vat_total     0
-lines.gross_total   29350
-lines.day_rate_avg  889.39
-schedule.covered    29350
-schedule.share_sum  1
-recon.invoiced      29350
-recon.scheduled     29350
-recon.variance      0
-lines.Net           5400, 11900, 7650, 4400
-lines.VAT           0, 0, 0, 0
-lines.Gross         5400, 11900, 7650, 4400
-schedule.Amount     7337.5, 13207.5, 8805
+lines.vat_rate                    0
+lines.effort_total [mandays]      33
+lines.net_total [EUR]             29350
+lines.vat_total [EUR]             0
+lines.gross_total [EUR]           29350
+lines.day_rate_avg [EUR/mandays]  889.39
+schedule.covered [EUR]            29350
+schedule.share_sum                1
+recon.invoiced [EUR]              29350
+recon.scheduled [EUR]             29350
+recon.variance [EUR]              0
+lines.Net [EUR]                   5400, 11900, 7650, 4400
+lines.VAT [EUR]                   0, 0, 0, 0
+lines.Gross [EUR]                 5400, 11900, 7650, 4400
+schedule.Amount [EUR]             7337.5, 13207.5, 8805
 scenario: reverse-charge.json
   lines.vat_rate  0  scenario  (default 0.23)
 </code></pre></div><pre class="src">The whole chain follows the one changed assumption: VAT, gross, every
@@ -4394,7 +4709,7 @@ code is <code>0</code>. And <code>capstone.md</code> has not changed by a single
 fails a build when it drifts, answers a script, and answers a what-if without
 being edited.</pre><div class="out"><p>You are done. That document now computes itself, states its own invariants,
 fails a build when it drifts, answers a script, and answers a what-if without
-being edited.</p></div><pre class="src">## 32. What VisiMark refuses to do</pre><div class="out"><h2 id="32-what-visimark-refuses-to-do">32. What VisiMark refuses to do</h2></div><pre class="src">Knowing the limits saves you from fighting them.</pre><div class="out"><p>Knowing the limits saves you from fighting them.</p></div><pre class="src">**Where a value could mean two things, it errors rather than guesses.** Dates are
+being edited.</p></div><pre class="src">## 33. What VisiMark refuses to do</pre><div class="out"><h2 id="33-what-visimark-refuses-to-do">33. What VisiMark refuses to do</h2></div><pre class="src">Knowing the limits saves you from fighting them.</pre><div class="out"><p>Knowing the limits saves you from fighting them.</p></div><pre class="src">**Where a value could mean two things, it errors rather than guesses.** Dates are
 ISO only. Thousands separators are refused. A column mixing `$` and `€` is an
 error, not a sum. A name bound twice is an error, not an overwrite.</pre><div class="out"><p><strong>Where a value could mean two things, it errors rather than guesses.</strong> Dates are
 ISO only. Thousands separators are refused. A column mixing <code>$</code> and <code>€</code> is an
@@ -4434,9 +4749,10 @@ the decision on it. The review process is
 change, go through
 <a href="vocabulary-catalogue.md"><code>vocabulary-catalogue.md</code></a>, which records every one and
 the decision on it. The review process is
-<a href="issue-runbook.md"><code>issue-runbook.md</code></a>.</p></div><pre class="src">## 33. Where to go next</pre><div class="out"><h2 id="33-where-to-go-next">33. Where to go next</h2></div><pre class="src">### Reference</pre><div class="out"><h3 id="reference">Reference</h3></div><pre class="src">| Document | What it answers |
+<a href="issue-runbook.md"><code>issue-runbook.md</code></a>.</p></div><pre class="src">## 34. Where to go next</pre><div class="out"><h2 id="34-where-to-go-next">34. Where to go next</h2></div><pre class="src">### Reference</pre><div class="out"><h3 id="reference">Reference</h3></div><pre class="src">| Document | What it answers |
 |---|---|
 | [`ci.md`](ci.md) | Protect your Markdown numbers with CI — the Action, globs, annotations, pinning and rollout |
+| [`simulate.md`](simulate.md) | Sweep a model with `simulate` — levers, lattices, reports, and reading every one |
 | [`mcp-server.md`](mcp-server.md) | Set up and run `visimark-mcp` — a host, the write gate, the plan/apply split |
 | [`cli-reference.md`](cli-reference.md) | Every command, option, exit code and finding, in tables |
 | [`function-reference.md`](function-reference.md) | What each of the sixteen builtins does, with examples that run in CI |
@@ -4449,11 +4765,15 @@ the decision on it. The review process is
 </thead>
 <tbody>
 <tr>
-<td><a href="ci.md"><code>ci.md</code></a></td>
+<td><a href="ci.html"><code>ci.md</code></a></td>
 <td>Protect your Markdown numbers with CI — the Action, globs, annotations, pinning and rollout</td>
 </tr>
 <tr>
-<td><a href="mcp-server.md"><code>mcp-server.md</code></a></td>
+<td><a href="simulate.html"><code>simulate.md</code></a></td>
+<td>Sweep a model with <code>simulate</code> — levers, lattices, reports, and reading every one</td>
+</tr>
+<tr>
+<td><a href="mcp-server.html"><code>mcp-server.md</code></a></td>
 <td>Set up and run <code>visimark-mcp</code> — a host, the write gate, the plan/apply split</td>
 </tr>
 <tr>
@@ -4478,7 +4798,8 @@ the decision on it. The review process is
 | [`example-structural-check.md`](example-structural-check.md) | An engineering calculation, and a transposed digit caught before the framer sees it. |
 | [`example-ci-sharding.md`](example-ci-sharding.md) | A document a build tool reads. |
 | [`example-agent-budget.md`](example-agent-budget.md) | A spending cap an agent cannot talk itself out of, and a what-if run against it. |
-| [`example-executable-documentation.md`](example-executable-documentation.md) | A capacity decision that stopped being a second source of truth, with ratios printed as percents. |</pre><div class="out"><table>
+| [`example-executable-documentation.md`](example-executable-documentation.md) | A capacity decision that stopped being a second source of truth, with ratios printed as percents. |
+| [`example-battery-storage.md`](example-battery-storage.md) | A battery project a lender can sweep: 577 questions, four covenants, five of the six `simulate` reports. |</pre><div class="out"><table>
 <thead>
 <tr>
 <th>Document</th>
@@ -4518,6 +4839,10 @@ the decision on it. The review process is
 <td><a href="example-executable-documentation.md"><code>example-executable-documentation.md</code></a></td>
 <td>A capacity decision that stopped being a second source of truth, with ratios printed as percents.</td>
 </tr>
+<tr>
+<td><a href="example-battery-storage.md"><code>example-battery-storage.md</code></a></td>
+<td>A battery project a lender can sweep: 577 questions, four covenants, five of the six <code>simulate</code> reports.</td>
+</tr>
 </tbody>
 </table></div><pre class="src">### Try it without installing</pre><div class="out"><h3 id="try-it-without-installing">Try it without installing</h3></div><pre class="src">[`playground.html`](playground.html) runs the real engine in your browser, with
 a live preview and a knowledge panel.</pre><div class="out"><p><a href="playground.html"><code>playground.html</code></a> runs the real engine in your browser, with
@@ -4543,5 +4868,6 @@ question for a person.</li>
     </main>
 
     <script src="vendor/visimark-site-tutorial.js"></script>
+    <script data-goatcounter="https://visimark.goatcounter.com/count" async src="vendor/goatcounter-count.js"></script>
   </body>
 </html>

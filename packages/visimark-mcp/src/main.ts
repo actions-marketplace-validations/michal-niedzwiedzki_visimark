@@ -17,12 +17,19 @@ import { createServer } from "./server.js";
  */
 export async function runServer(argv: readonly string[]): Promise<number> {
   const parsed = parseArgs(argv);
+  if ("help" in parsed) {
+    console.log(parsed.help);
+    return 0;
+  }
   if ("usage" in parsed) {
     console.error(parsed.usage);
     return 2;
   }
 
-  const { connect } = createServer({ allowWrite: parsed.args.allowWrite });
+  const { connect } = createServer({
+    allowWrite: parsed.args.allowWrite,
+    ...(parsed.args.maxQuestions === undefined ? {} : { maxQuestions: parsed.args.maxQuestions }),
+  });
   const transport = new StdioServerTransport();
   await connect(transport);
 
@@ -37,7 +44,7 @@ export async function runServer(argv: readonly string[]): Promise<number> {
 // Run when invoked directly (`bun src/main.ts --allow-write`). The reasoning is
 // `packages/visimark/src/cli/main.ts`'s verbatim: `import.meta.main` is rewritten
 // by bun's bundler to a check that is always true in the ESM bundle, so
-// dist/main.js would run itself on import. Comparing against argv[1] survives
+// dist/index.js would run itself on import. Comparing against argv[1] survives
 // bundling, and `bin/visimark-mcp.js` calls runServer itself.
 const invokedDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;

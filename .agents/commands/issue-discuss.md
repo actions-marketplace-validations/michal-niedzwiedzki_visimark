@@ -11,7 +11,7 @@ where the real reasoning happens and today it is lost. This command condenses it
 into a public comment so the issue thread stays the durable record.
 
 Read first, every run:
-- `docs/superpowers/specs/2026-09-06-vocabulary-review-workflow-design.md` — §1–§2, how the thread is meant to read
+- `docs/issue-runbook.md` — the workflow this comment belongs to, and why the issue thread is the durable record
 - the issue and its comments (fetched below)
 
 Arguments: `$ARGUMENTS` — the issue number `<n>`, nothing else.
@@ -81,6 +81,10 @@ Form:
 - Then neutral prose or tight bullets — e.g. **The question**, **Against**,
   **For**, **Where it landed**, **Still open**. Attribute positions to no one;
   write it as the thread's shared state.
+- Where the discussion answers the pre-review's numbered Open design
+  questions, record each outcome under that same number (`3. Entity form —
+  settled.`) as a numbered list, not bullets. Points the pre-review did not
+  list continue the numbering after its last item; never renumber.
 - Never begin a line with `Decision: ` — that token from the repo owner is how
   `/issue-review` and `/issue-decide` detect a settled issue.
 - Write only what a reader opening the issue cold needs before the eventual

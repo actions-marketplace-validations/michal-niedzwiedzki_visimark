@@ -14,11 +14,12 @@ The language is kept simple on purpose, so that it reads the same way for
 everyone.
 
 Every `visimark` output here is a real transcript, captured with
-`visimark 0.1.5`. Nothing is invented.
+`visimark 0.1.5`, except in chapter 21: `simulate` is newer, and its output
+there was captured from the build that introduced it. Nothing is invented.
 
 ## How to read this
 
-There are 26 short chapters in seven parts. Parts 1 and 2 are the whole job:
+There are 30 short chapters in seven parts. Parts 1 and 2 are the whole job:
 read those two and you have a working check. The rest answers the questions that
 turn up afterwards.
 
@@ -28,9 +29,9 @@ turn up afterwards.
 | 2. The five-minute setup | 4–8 | A check that blocks a bad merge |
 | 3. Choosing what to check | 9–12 | Globs, coverage, pinning |
 | 4. Making a failure useful | 13–16 | Logs, annotations, summaries |
-| 5. Patterns that come up | 17–20 | `fmt`, artifacts, reading values |
-| 6. Other runners | 21–23 | Plain `npx`, GitLab, Git hooks |
-| 7. Rolling it out | 24–26 | Adoption, troubleshooting, a checklist |
+| 5. Patterns that come up | 17–21 | `fmt`, artifacts, reading values, simulations |
+| 6. Other runners | 22–27 | Plain `npx`, GitLab, Git hooks, linters, the MCP server |
+| 7. Rolling it out | 28–30 | Adoption, troubleshooting, a checklist |
 
 The Action is published on the GitHub Marketplace as
 [VisiMark check](https://github.com/marketplace/actions/visimark-check). If all
@@ -269,7 +270,7 @@ pins the engine it installs. Chapter 12 goes into why that matters.
 | Input | Default | What it is |
 |---|---|---|
 | `files` | `**/*.md` | Space-separated glob(s) of Markdown files to check |
-| `command` | `check` | `check` or `fmt` |
+| `command` | `check` | `check`, `fmt` or `simulate` (chapter 21) |
 | `args` | *(empty)* | Extra flags for the command; each must be valid for `command`, for example `--fix-dates` for `fmt` |
 | `version` | the release this Action ref ships | npm version or dist-tag of the engine to install |
 
@@ -424,7 +425,7 @@ $ echo $?
 2
 ```
 
-So: quoted in `with: files:`, unquoted in `run:`. Chapter 21 covers the `run:`
+So: quoted in `with: files:`, unquoted in `run:`. Chapter 22 covers the `run:`
 form properly.
 
 ### When nothing matches
@@ -454,7 +455,7 @@ Give it a glob that ends in `*.md`.
 
 The Action splits `files` on whitespace, so a path containing a space cannot be
 expressed. This is rare in a repository, but if you have one, check it from a
-plain `run:` step (chapter 21) where you control the quoting.
+plain `run:` step (chapter 22) where you control the quoting.
 
 ## 10. Documents that have no arithmetic
 
@@ -493,7 +494,7 @@ Two things keep it from being annoying:
 **The document does have arithmetic.** Run `visimark infer docs/roadmap.md`. It
 reads the numbers already in the file and tells you which rules reproduce them —
 including any rule that *nearly* fits, which is how it finds a wrong number in a
-document that has adopted nothing. Chapter 17 of the tutorial covers this in
+document that has adopted nothing. Chapter 20 of the tutorial covers this in
 full.
 
 **The document genuinely has no arithmetic.** Say so, in the document:
@@ -544,7 +545,8 @@ schedule that checks everything. Do not let the fast path be the only path.
 
 The Action's `version` input defaults to the engine release that Action ref
 ships. So `@v0.1.5` pins two things at once: the Action, and the verifier it
-installs.
+installs. A `visimark` already on the runner's `PATH` is used only when it is
+that same version, and the log's first line names the engine that ran.
 
 That matters in a way that is easy to miss. Re-run an unchanged commit next
 month and you get the same answer. A build that was green stays green, and a new
@@ -828,7 +830,7 @@ the documents are being corrected by a process nobody is reading.
 client; `fmt` runs as an ordinary formatter, so it behaves like every other
 formatter you have. See chapter 28 of the tutorial.
 
-A local Git hook is the third option, and chapter 23 has one.
+A local Git hook is the third option, and chapter 24 has one.
 
 ## 18. The "you forgot to run `fmt`" gate
 
@@ -993,11 +995,399 @@ Two rules for anything that parses `eval --json`: quantities are decimal
 money is not; and a column comes back as an array while a scalar comes back as a
 single string.
 
+## 21. Running the simulations in CI
+
+A document can declare a sweep: `lattice` clauses on its `param`s say which
+values to try, and `report` statements say which readings to print
+([tutorial chapter 31](tutorial.md)). `visimark simulate` asks every question
+on that grid and prints the readings. It writes nothing. How to design the
+levers and the reports, and how to read every report, is its own guide:
+[`simulate.md`](simulate.md). This chapter is only about the build.
+
+In CI, `simulate` is a **published reading, not a gate.** `check` is still the
+gate. `simulate` runs after it and puts the sweep where a reviewer will see
+it.
+
+The examples below use `models/conference.md`, the example from the
+`simulate` guide, copied into a repository's `models/` directory.
+
+### Its exit codes are not `check`'s
+
+| Code | `simulate` means | `check` means |
+|---|---|---|
+| `0` | Every report sheet that could start printed its readings, **even where assertions failed** | Nothing to fix |
+| `1` | No file had a `report` statement, or a sheet could not start under `--fail-on-fault` | The document has problems |
+| `2` | A file could not be read, or the command line is wrong | The same |
+
+A false assertion is a reading, not a failure. A sweep exists to find the
+infeasible corners, and a build that went red every time it found one would
+be useless. If you need the job to stop when a report sheet cannot even start,
+pass `--fail-on-fault`. A sheet cannot start when `check` finds a problem in a
+report line or in a value the report reads.
+
+### With the Action
+
+`simulate` first ships in the release after `0.1.11`. Pin that release or a
+later one. The ref below stands for it.
+
+```yaml
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: michal-niedzwiedzki/visimark@vX.Y.Z   # a release that ships simulate
+        with:
+          files: "docs/**/*.md models/*.md"
+
+  sweep:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: michal-niedzwiedzki/visimark@vX.Y.Z
+        with:
+          command: simulate
+          files: "models/*.md"
+          args: --progress
+```
+
+The first job is the gate. The second prints every sweep in the job log.
+
+**Make it a separate job, with `needs: check`.** A sweep of a document that
+does not check is a sweep of numbers nobody trusts, so it should not run at
+all when the gate is red. A separate job also keeps the gate's own log short,
+and its required status check (chapter 8) is unaffected by how long the sweep
+takes.
+
+**Point its glob at the documents that declare reports.** A file with no
+`report` is only noted on stderr, but a glob in which *no* file has one exits
+`1`, which almost always means the glob is wrong.
+
+**Give it a `timeout-minutes`.** `simulate` has no cap on the grid. A document
+edit that halves a lattice step doubles that lever's points, and the run grows
+with it. The count line in the log says how big the run is, before the first
+question. The timeout is what stops a mistake from holding a runner for six
+hours.
+
+**Make sure `check` covers the same files.** Above, the gate's glob includes
+`models/*.md`. The gate is what stands behind the sweep, and a file the gate
+never reads gets no protection from it.
+
+### Into the job summary
+
+The readings are plain text, written to be read. A fenced block in the job
+summary keeps their columns aligned. Capture the output first, then write the
+summary, then exit with the command's code:
+
+```yaml
+      - name: publish the sweeps
+        run: |
+          shopt -s nullglob
+          status=0
+          npx --yes visimark@X.Y.Z simulate --fail-on-fault models/*.md > sweeps.txt || status=$?
+          {
+            echo "## Simulations"
+            echo
+            echo '```text'
+            cat sweeps.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+```
+
+stdout carries only the readings, so it goes into the summary. stderr carries
+the question counts, any `cannot start` lines and the per-file totals, so it
+stays in the log.
+
+**Do not run the command inside the `{ … }` block.** It is tempting to put
+`npx … simulate` between the two `echo` lines. GitHub runs a `run:` step under
+`bash -e`, so when the command exits non-zero the step stops right there. The
+closing fence is never written, and the summary shows a code block that runs to
+the end of the page. Capturing first, with `|| status=$?`, keeps both the
+summary and the exit code.
+
+A job summary is limited to 1 MiB per step. The ledger is one line per
+question, about a hundred bytes, so a grid of tens of thousands of questions
+will not fit. Use an artifact for those.
+
+### Keep the full readings as an artifact
+
+`simulate` prints every report sheet of a file. It cannot print just one, so a
+long ledger and the short reports always come out together. When the ledger is
+long, upload the whole text, and keep the summary to what fits:
+
+```yaml
+      - name: keep the readings
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sweeps
+          path: sweeps.txt
+```
+
+`if: always()` uploads the file even when the step before it failed under
+`--fail-on-fault`, which is when you most want to read it.
+
+In the document, put the ledger in its own sheet, at the end. Sheets print in
+document order, so the short readings are at the top of the file, and a
+`head -n 60 sweeps.txt` in the summary step shows them and leaves the ledger to
+the artifact.
+
+### What did this pull request change in the sweep?
+
+The most useful reading in a review is not the sweep itself. It is how the
+sweep **moved**. A one-line change to a cost can move the break-even edge of a
+plan, and nobody sees that in a diff of the document.
+
+Run the sweep twice, once on the base branch and once on the pull request, and
+diff the two:
+
+```yaml
+  sweep-diff:
+    if: github.event_name == 'pull_request'
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: compare the sweeps with the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          shopt -s nullglob
+          git worktree add ../base "origin/$BASE_REF"
+          base_status=0
+          head_status=0
+          (cd ../base && npx --yes visimark@X.Y.Z simulate models/*.md) > base.txt || base_status=$?
+          npx --yes visimark@X.Y.Z simulate models/*.md > head.txt || head_status=$?
+          {
+            echo "## What this pull request changes in the sweeps"
+            echo
+            if (( base_status != 0 || head_status != 0 )); then
+              echo "Sweep exit status: base=$base_status, head=$head_status."
+            fi
+            if diff -u --label base --label head base.txt head.txt > sweep.diff; then
+              if (( base_status == 0 && head_status == 0 )); then
+                echo "No reading changed."
+              fi
+            else
+              echo '```diff'
+              cat sweep.diff
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+```
+
+Here is what that prints for a pull request that raises the catering price in
+`models/conference.md` from `32.00` to `36.00` a head, and runs `fmt`:
+
+```diff
+--- base
++++ head
+@@ -6,7 +6,7 @@
+   64 questions
+   assert                       holds  fails  faulted  base   first failure
+   attendees <= venue_capacity     48     16        0  holds  attendees=400 ticket=60.00 sponsors=0
+-  profit >= 0                     46     18        0  holds  attendees=100 ticket=60.00 sponsors=0
++  profit >= 0                     45     19        0  holds  attendees=100 ticket=60.00 sponsors=0
+   sponsor_share <= 50%            57      7        0  holds  attendees=100 ticket=60.00 sponsors=2
+ 
+ report forbidden
+@@ -17,7 +17,7 @@
+ report best scalar event.profit direction max among feasible
+ 
+   attendees=300 ticket=120.00 sponsors=3
+-  event.profit  26050.00  (+19075.00 against base)
++  event.profit  24850.00  (+18875.00 against base)
+   chosen from 25 feasible of 64 questions
+ 
+ report best scalar event.ticket direction min among feasible
+@@ -29,9 +29,9 @@
+ 
+ report deltas on event.profit, event.sponsor_share among all
+ 
+-  event.profit  base 6975.00
+-    low   -11250.00  (-18225.00)  attendees=100 ticket=60.00 sponsors=0
+-    high   34200.00  (+27225.00)  attendees=400 ticket=120.00 sponsors=3
++  event.profit  base 5975.00
++    low   -11650.00  (-17625.00)  attendees=100 ticket=60.00 sponsors=0
++    high   32600.00  (+26625.00)  attendees=400 ticket=120.00 sponsors=3
+   event.sponsor_share  base 0.333
+     low   0.000  (-0.333)  attendees=100 ticket=60.00 sponsors=0
+     high  0.714  (+0.381)  attendees=100 ticket=60.00 sponsors=3
+@@ -41,13 +41,13 @@
+ 
+   attendees <= venue_capacity
+     inside   room    0  attendees=300 ticket=60.00 sponsors=2
+-    outside  miss  100  attendees=400 ticket=60.00 sponsors=1
++    outside  miss  100  attendees=400 ticket=60.00 sponsors=2
+     13 questions tie inside; the first in grid order is shown
+-    15 questions tie outside; the first in grid order is shown
+-    from 25 feasible and 15 failing only this, of 64 questions
++    14 questions tie outside; the first in grid order is shown
++    from 25 feasible and 14 failing only this, of 64 questions
+   profit >= 0
+-    inside   room  900.00  attendees=200 ticket=60.00 sponsors=2
+-    outside  miss  100.00  attendees=200 ticket=80.00 sponsors=1
++    inside   room  100.00  attendees=200 ticket=60.00 sponsors=2
++    outside  miss  650.00  attendees=100 ticket=120.00 sponsors=1
+     from 25 feasible and 16 failing only this, of 64 questions
+   sponsor_share <= 50%
+     inside   room  0.000  attendees=100 ticket=100.00 sponsors=2
+@@ -109,7 +109,7 @@
+   47              300  120.00         2  yes
+   48              300  120.00         3  yes
+   49              400   60.00         0  no        attendees <= venue_capacity; profit >= 0
+-  50              400   60.00         1  no        attendees <= venue_capacity
++  50              400   60.00         1  no        attendees <= venue_capacity; profit >= 0
+   51              400   60.00         2  no        attendees <= venue_capacity
+   52              400   60.00         3  no        attendees <= venue_capacity
+   53              400   80.00         0  no        attendees <= venue_capacity
+```
+
+The reviewer reads, without working anything out: one more question loses
+money, the best plan earns 1200 less, and the cheapest working ticket did not
+move — its report is not in the diff at all. `slack` says what that ticket now
+costs in safety: the 60-euro plan's room on break-even falls from 900.00 to
+100.00 euros.
+
+Four notes on that job:
+
+- **It works because grid order is fixed.** The same document gives the same
+  questions in the same order every run, so a line that moved is a reading
+  that changed. Pin the engine version, or a release that changes the layout
+  will show up as a diff of every line.
+- **The worktree keeps the paths the same.** Both runs see `models/…`, so the
+  `==> FILE <==` headers match. `git show origin/main:models/conference.md`
+  into a temporary file would change the header, and would also lose any CSV
+  file the document imports (chapter 19).
+- **A failed sweep is recorded, not fatal.** The job is a reading. A new
+  document has no base version, and a base branch whose sweep cannot start
+  should still let you see the head's. Each exit status is captured, printed
+  when it is not `0`, and "No reading changed" appears only when both sweeps
+  ran: a sweep that failed with no output looks the same as one that did not
+  change.
+- **`BASE_REF` is passed through `env`,** not written into the script with
+  `${{ }}`. That is GitHub's own advice for any value that comes from the
+  event.
+
+### Gate on one plan, not on the sweep
+
+Sometimes one particular plan must keep working: the budget the board
+approved, the configuration a customer signed. That is not a sweep, it is a
+**scenario**. Commit it as a JSON file and gate on `eval --scenario`, which
+exits `1` when an assertion is false (tutorial chapter 30):
+
+```yaml
+      - name: the committed plans must still hold
+        run: |
+          shopt -s nullglob
+          status=0
+          for s in models/scenarios/*.json; do
+            echo "::group::$s"
+            npx --yes visimark@X.Y.Z eval --scenario "$s" models/conference.md > /dev/null || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+```
+
+With one plan that holds and one that does not, the log reads:
+
+```console
+::group::models/scenarios/cheapest.json
+::endgroup::
+::group::models/scenarios/three.json
+  ASSERT  #event   sponsor_share <= 50%
+          0.556 <= 50%   is false under scenario (holds on defaults)
+::endgroup::
+```
+
+and the step exits `1`. The values go to `/dev/null`; the false assertion is
+written to stderr, so it stays in the log.
+
+This step belongs in the `check` job, not the sweep job. It is a gate. Each
+scenario names its plan by its lever values, and a reviewer can read the JSON
+in the pull request that adds it.
+
+### When `--fail-on-fault` adds anything
+
+A sheet cannot start only when `check` finds an error in it, or in a value it
+reads. So when the `check` gate covers the same files and runs first, a sheet
+that cannot start has already failed the build, and `--fail-on-fault` changes
+nothing.
+
+It matters when the sweep runs on its own: a scheduled job, a job without
+`needs: check`, or a glob the gate does not reach. Then it is the only thing
+that turns a broken report line into a red build.
+
+### When to run it
+
+Every pull request is a good default while the grid is small. A sweep of a few
+hundred questions takes seconds.
+
+When it grows, a `paths:` filter on the sweep job is reasonable, though
+chapter 11 argued against one for `check`. The sweep is a reading, so a run
+skipped by mistake costs a reading, not a broken document on the default
+branch. Include every file the swept documents import:
+
+```yaml
+on:
+  pull_request:
+    paths:
+      - "models/**"
+```
+
+A scheduled run, nightly or weekly, catches what a filter misses.
+
+### Progress in a log
+
+A sweep is one evaluation per question, and the count is printed before the
+first one:
+
+```console
+$ visimark simulate --progress runway-sweep.md 2>&1 >/dev/null
+simulate: runway-sweep.md: 29 questions (2 lattice params)
+simulate: runway-sweep.md: question 3 of 29
+simulate: runway-sweep.md: question 6 of 29
+simulate: runway-sweep.md: question 9 of 29
+simulate: runway-sweep.md: question 12 of 29
+simulate: runway-sweep.md: question 15 of 29
+simulate: runway-sweep.md: question 18 of 29
+simulate: runway-sweep.md: question 21 of 29
+simulate: runway-sweep.md: question 24 of 29
+simulate: runway-sweep.md: question 27 of 29
+simulate: runway-sweep.md: question 29 of 29
+simulate: runway-sweep.md: 1 of 1 sheets ran in 46 ms
+```
+
+On a terminal, `--progress` rewrites one line in place. In a CI log, where
+stderr is not a terminal, it prints a line at every tenth of the run, so a
+long job shows that it is still working without flooding the log. There is no
+time estimate while it runs; the last line of each file says how long the file
+took. There is no cap on the grid
+either. The count line is the warning, and the size is the document author's
+decision. [`example-battery-storage.md`](example-battery-storage.md) asks 577
+questions.
+
+### No `--json`
+
+`simulate` has no `--json` mode, and `simulate --json` is refused with exit
+`2`. When a script needs one value from one scenario, `eval --scenario`
+(chapter 20) is the machine interface. Do not parse the readings to make a
+build decision; chapter 14's rule about the human report applies here too.
+Diffing them, as above, is fine, because a person reads the diff.
+
 ---
 
 # Part 6 — Other runners
 
-## 21. Without the Action: plain `npx`
+## 22. Without the Action: plain `npx`
 
 Nothing here needs GitHub. The portable core is one command:
 
@@ -1045,7 +1435,7 @@ The same thing in a GitHub workflow, if you prefer not to use the Action:
 VisiMark needs the current Node LTS or newer, or Bun. On Windows the launcher needs `sh` on
 the PATH — Git Bash or WSL provide it, plain PowerShell does not.
 
-## 22. GitLab CI
+## 23. GitLab CI
 
 ```yaml
 visimark:
@@ -1061,7 +1451,7 @@ visimark:
 
 GitLab runs `script` lines through `sh` in some configurations, and `shopt` is a
 bash builtin. If the job fails with `shopt: not found`, either use a `bash -lc`
-wrapper or take the `find` route from chapter 21, which needs no shell options
+wrapper or take the `find` route from chapter 22, which needs no shell options
 at all:
 
 ```yaml
@@ -1077,7 +1467,7 @@ anything else that can run a shell command and read an exit code. There is
 nothing GitHub-specific about the tool — only the annotation and job-summary
 steps in chapter 14 and 15 use GitHub's own protocol.
 
-## 23. Git hooks and pre-commit
+## 24. Git hooks and pre-commit
 
 CI is the gate. A hook is the shorter feedback loop, and the two are not
 alternatives: the hook saves a round trip, the gate is what actually enforces.
@@ -1110,8 +1500,10 @@ repos:
 ```
 
 `pre-commit autoupdate` moves `rev:` forward as releases ship. Under the hood
-the hook tries an already-installed `visimark` first, then Bun's `bunx`, then
-npm's `npx` — so it works whether the machine has Node, Bun, or both.
+the hook uses an already-installed `visimark` only when it is the version the
+`rev:` pins, and otherwise fetches that version with Bun's `bunx` or npm's
+`npx`. It works whether the machine has Node, Bun, or both, and an old global
+install never stands in for the pinned engine.
 
 Without the framework, or to pin the fetch command yourself, the same recipe
 by hand:
@@ -1136,7 +1528,7 @@ CI job.
 
 ---
 
-## 24. The `remark`/`unified` plugin
+## 25. The `remark`/`unified` plugin
 
 A project already running [`remark`](https://remark.js.org)/`remark-lint` —
 Docusaurus, Astro, or any other `unified`-based Markdown toolchain — adds
@@ -1170,7 +1562,7 @@ unavailable through it.
 
 ---
 
-## 25. The `markdownlint` custom rule
+## 26. The `markdownlint` custom rule
 
 A project already running
 [`markdownlint`](https://github.com/DavidAnson/markdownlint) or
@@ -1205,7 +1597,7 @@ There is one rule per finding kind, named after it — `visimark-stale`,
 eighteenth, `visimark-engine-error`, that reports once if `visimark` itself
 fails to analyse the document rather than finding something wrong with it.
 The seventeen finding-kind rules are the same identifiers the `remark` plugin
-in chapter 24 reports as its `ruleId`. That gives three switches, all
+in chapter 25 reports as its `ruleId`. That gives three switches, all
 `markdownlint`'s own rather than anything this package invented:
 
 | `config` entry | Effect |
@@ -1226,7 +1618,7 @@ One number will not match, by design. A stale cell with prose anchors bound to
 it produces one summary finding on top of the cell's own, and this package
 reports the cell rather than the summary, so anchors are not counted twice.
 `visimark check docs/example-invoice-drift.md` prints
-`26 problems (21 stale, 5 errors)` where the same document reports `18 issues`
+`27 problems (22 stale, 5 errors)` where the same document reports `19 issues`
 here — the difference is exactly the eight prose anchors folded into that
 summary. **The exit codes agree in every case**; the headline number is the only
 thing that differs, and the exit code is what a CI gate reads.
@@ -1238,7 +1630,7 @@ reports a line but no column, and `fmt`, `infer`, `explain`, `eval` and
 [README](https://github.com/michal-niedzwiedzki/visimark/tree/master/packages/markdownlint-visimark)
 for the full contract.
 
-## 29. The MCP server
+## 27. The MCP server
 
 The other entries in this part put VisiMark in a pipeline. This one puts it in
 front of an agent — one working in a repository that has never heard of the
@@ -1274,7 +1666,7 @@ working through every tool by hand is [`mcp-server.md`](mcp-server.md).
 
 # Part 7 — Rolling it out
 
-## 26. Turning it on in a repository that already has documents
+## 28. Turning it on in a repository that already has documents
 
 Adding a blocking check to a repository full of unchecked documents will produce
 a wall of `COVERAGE` findings on the first run, and a strong urge to delete the
@@ -1324,7 +1716,7 @@ check: point it at the directory you have finished — `files: "quotes/**/*.md"`
 and widen it as you go. A narrow blocking check is worth more than a wide
 advisory one.
 
-## 27. Troubleshooting
+## 29. Troubleshooting
 
 | Symptom | Cause | Fix |
 |---|---|---|
@@ -1338,10 +1730,14 @@ advisory one.
 | The workflow runs twice on every PR commit | `on: [push, pull_request]` | Restrict `push` to your default branch |
 | The annotation step runs but the job is green | The check step has `continue-on-error` and nothing re-fails the job | Add the explicit `exit 1` step from chapter 14 |
 | A step fails with `unknown option` or `is only valid with` | A misspelled option, an option on the wrong command, or one this engine version does not know | Read the message: it names the option and, if misplaced, the command that owns it |
-| `shopt: not found` | The job's shell is `sh`, not bash | Use `bash -lc`, or the `find` form from chapter 21 |
+| `shopt: not found` | The job's shell is `sh`, not bash | Use `bash -lc`, or the `find` form from chapter 22 |
 | `ARTIFACT` or a missing-artifact `STALE` on every run | Chart SVGs are in `.gitignore` | Commit them — chapter 19 |
 | A required check can never be satisfied | The required check only runs on `push` to the default branch | Require the job that runs on `pull_request` |
 | The engine version changed without you asking | `version: latest`, or an unpinned `npx visimark` | Pin both — chapter 12 |
+| `simulate` exits `1` with `no report statement` | No file the glob matched declares a `report` | Point the glob at the documents that do — chapter 21 |
+| `simulate` is green although assertions fail | It treats a false assertion as a reading | Keep `check` as the gate; add `--fail-on-fault` only to stop on sheets that cannot start — chapter 21 |
+| The job summary shows a code block that never ends | The command ran inside the `{ … }` block and `bash -e` stopped the step before the closing fence | Capture to a file first, then write the summary — chapter 21 |
+| A sweep-diff shows every line changed | The engine version moved between the two runs, or the headers differ because the base was not a worktree | Pin the version; use `git worktree` — chapter 21 |
 
 If a failure is genuinely confusing, reproduce it locally with the same version
 the workflow used:
@@ -1355,7 +1751,7 @@ environment variable, no network call and no clock, so a local run and a CI run
 on the same bytes give the same answer. If they differ, the bytes differ — check
 what your workflow actually checked out.
 
-## 28. The checklist
+## 30. The checklist
 
 The complete workflow, with everything this guide recommends:
 
@@ -1420,6 +1816,8 @@ And the things to have done around it:
 | [`cli-reference.md`](cli-reference.md) | Every command, option, exit code and finding |
 | [`playground.html`](playground.html) | The real engine in your browser, nothing to install |
 | [`example-invoice-drift.md`](example-invoice-drift.md) | One input changed and nothing else — 26 findings, each walked through |
+| [`example-battery-storage.md`](example-battery-storage.md) | A model with a declared sweep: 577 questions, four covenants, every `simulate` report |
+| [`simulate.md`](simulate.md) | Designing a sweep, reading every report, and acting on what it finds |
 | [`mcp.md`](mcp.md) | The MCP server: every tool, the write gate, the plan/apply split |
 | [`mcp-server.md`](mcp-server.md) | Setting up and running the MCP server, tutorial-style |
 

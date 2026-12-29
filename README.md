@@ -1,15 +1,10 @@
 # VisiMark
 
-**The numbers in your Markdown, checked on every commit.**
+[![visimark MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/michal-niedzwiedzki/visimark/badges/score.svg)](https://glama.ai/mcp/servers/michal-niedzwiedzki/visimark)
 
-Markdown is a fine way to write a document and a terrible way to keep its
-arithmetic honest. Change a `12` to a `20` in an invoice, forget the totals
-that depend on it, and the document still renders perfectly. GitHub does not
-complain. Your Markdown preview does not complain. A reviewer may not notice.
+**A document integrity layer for Markdown: it checks that every number in a document still matches the formula that produced it, so an agent's correct formula can't ship with a wrong total.**
 
-VisiMark makes those numbers verifiable. It turns the calculations in a
-document into explicit formulas, recomputes them, reports exactly what no
-longer agrees, and fails CI when a document contradicts its own arithmetic.
+VisiMark checks the numbers in Markdown documents, especially ones an agent wrote. Every computed value carries its formula, a machine proves the two still agree, and CI fails when they don't. The document stays plain Markdown.
 
 This matters most when the Markdown is written or edited by an AI agent.
 Agents are reliable at writing formulas and unreliable at the arithmetic those
@@ -25,6 +20,32 @@ with no plugin — verified, not assumed. What VisiMark adds is that every
 computed number in it carries the formula that produced it, that a machine can
 prove the two still agree, and that a change to either shows up as a small,
 readable diff.
+
+## Who it's for
+
+Six audiences so far, each with a specific entry point. Kept short on
+purpose — it grows when one of these gets a real user, not before.
+
+- **Agents and reviewers** verifying a document a model just wrote — the
+  [MCP server](docs/mcp.md) and the [agent skill](skills/visimark/SKILL.md).
+- **Analysts, founders, capacity planners** who want a what-if without a
+  second tab or a copy of the file — `eval --scenario`, worked through on a
+  headcount model in [`docs/tutorial/runway.md`](docs/tutorial/runway.md).
+- **Anyone who already lints Markdown** — the
+  [pre-commit hook](docs/ci.md#24-git-hooks-and-pre-commit),
+  [`remark-lint-visimark`](docs/ci.md#25-the-remarkunified-plugin),
+  [`markdownlint-rule-visimark`](docs/ci.md#26-the-markdownlint-custom-rule),
+  and the composite [GitHub Action](action.yml).
+- **Engineers, scientists, anyone with a unit** — declare it in a bracket after
+  a name, `Rate [PLN]` or `speed [m/s] = Distance / Duration`, and `check`
+  refuses `kg + m` and derives `km/h` (see
+  [What it refuses to do](#what-it-refuses-to-do)).
+- **Obsidian users with a vault of numbers** — the
+  [Obsidian plugin](editors/obsidian/README.md), which marks every computed
+  value in reading mode and Live Preview.
+- **Finance** — `NPV`, `IRR`, `PMT`, and the decimal precision the three of
+  them force you to declare, worked through in
+  [a loan and an investment appraisal](docs/articles/howto-finance-npv-irr-pmt/howto-finance-npv-irr-pmt.md).
 
 ## A wrong invoice that renders clean
 
@@ -46,6 +67,7 @@ docs/example-invoice-drift.md
   STALE   lines.Gross     · Discovery workshop      4428.50 ≠ 4428.00    Net + VAT
   STALE   lines.net_total                          23300.00 ≠ 25380.00   SUM(Net)
   STALE   lines.vat_total                           5359.00 ≠ 5837.40    SUM(VAT)
+  STALE   lines.gross_total                        28659.00 ≠ 31217.40   SUM(Gross)
   STALE   lines.gross_total                        28659.00 ≠ 31217.40   SUM(Gross)
   STALE   schedule.Amount · Signature               8597.70 ≠ 9365.22    Share * lines.gross_total
   STALE   schedule.Amount · Delivery of backend    11463.60 ≠ 12486.96   Share * lines.gross_total
@@ -73,12 +95,12 @@ docs/example-invoice-drift.md
 
   CYCLE   late_fees.base → late_fees.fee → late_fees.total → late_fees.base
 
-  26 problems (21 stale, 5 errors)
+  27 problems (22 stale, 5 errors)
 $ echo $?
 1
 ```
 
-Twenty-six problems: a payment date ambiguous by twenty-nine days, a cell
+Twenty-seven problems: a payment date ambiguous by twenty-nine days, a cell
 someone nudged by hand to make a column look right, a circular reference — all
 invisible on the rendered page, all caught before a human had to notice.
 
@@ -133,7 +155,7 @@ finding `check` can report, and the one habit that keeps a green check meaningfu
 Every transcript in it is real.
 
 There is a side-by-side reader for it at
-[`docs/tutorial.html`](https://michal-niedzwiedzki.github.io/visimark/tutorial.html),
+[`docs/tutorial.html`](https://visimark.dev/tutorial.html),
 which shows each block's Markdown source next to its rendering, in lockstep.
 
 ## Worked examples
@@ -144,9 +166,9 @@ total, early-payment terms, a currency conversion, and a reconciliation that
 proves the instalments sum to the invoice. Its appendix explains each mechanism.
 
 [`docs/example-invoice-drift.md`](docs/example-invoice-drift.md) is that same
-invoice with the drift shown at the top of this README — the `26 problems`
+invoice with the drift shown at the top of this README — the `27 problems`
 transcript above is `check` reading this exact file, and its appendix walks
-through every one of the 26 findings.
+through every one of the 27 problems.
 
 [`docs/example-quote-plain.md`](docs/example-quote-plain.md) is the other
 direction: a quote with no VisiMark in it at all — no `vmark` block, no
@@ -232,8 +254,9 @@ editor; a VS Code extension is a later, thin wrapper.
 
 ## The commands
 
-Five of them. `check` is the one that matters; the rest exist to get a
-document into a state `check` can be strict about, or to explain what it did.
+Seven of them. `check` is the one that matters; the rest exist to get a
+document into a state `check` can be strict about, to explain what it did, or
+to ask it what-if questions.
 
 ```mermaid
 flowchart LR
@@ -253,6 +276,7 @@ flowchart LR
 | `visimark eval FILE` | Prints the computed values — all of them, or one by name | `--get NAME`, `--json` | nothing | `0` · `2` bad usage, unreadable file, or no such name |
 | `visimark explain FILE` | Prints each sheet's inputs, rules and evaluation order | `#sheet` limits it to one sheet | nothing | `0` · `2` bad usage, unreadable file, or no such sheet |
 | `visimark ref [NAME]` | Prints what a builtin function does — signature, parameters, errors, worked examples — or lists all sixteen | `--json` | nothing | `0` · `2` no such function |
+| `visimark simulate FILE...` | Asks every question a document's `lattice` params declare, plus the defaults, and prints the readings its `report` statements ask for | `--fail-on-fault` fails the run when a report sheet cannot start · `--progress` reports progress on stderr | nothing | `0` readings printed, even where assertions fail · `1` no `report` anywhere, or a sheet cannot start under `--fail-on-fault` · `2` bad usage or unreadable file |
 
 Every option, every exit code and every finding `check` can report is
 tabulated in [`docs/cli-reference.md`](docs/cli-reference.md).
@@ -326,17 +350,17 @@ not about a CI run.
 
 A project already on `remark`/`remark-lint` adds the same checks with
 [`remark-lint-visimark`](https://www.npmjs.com/package/remark-lint-visimark)
-instead — see [`docs/ci.md` chapter 24](docs/ci.md#24-the-remarkunified-plugin).
+instead — see [`docs/ci.md` chapter 25](docs/ci.md#25-the-remarkunified-plugin).
 
 A project on [`markdownlint`](https://github.com/DavidAnson/markdownlint) adds
 them with
 [`markdownlint-rule-visimark`](https://www.npmjs.com/package/markdownlint-rule-visimark)
-— see [`docs/ci.md` chapter 25](docs/ci.md#25-the-markdownlint-custom-rule).
+— see [`docs/ci.md` chapter 26](docs/ci.md#26-the-markdownlint-custom-rule).
 
 An agent reaches the same engine over
 [MCP](https://modelcontextprotocol.io) with
 [`visimark-mcp`](https://www.npmjs.com/package/visimark-mcp), which serves
-every command as a tool, the authoring discipline as resources, and writes
+every command except `simulate` as a tool, the authoring discipline as resources, and writes
 nothing unless an operator opens the write gate:
 
 ```bash
@@ -345,8 +369,8 @@ npx visimark-mcp        # or: bunx visimark-mcp
 claude mcp add visimark -- npx -y visimark-mcp
 ```
 
-The full surface is [`docs/mcp.md`](docs/mcp.md), and chapter 29 of
-[`docs/ci.md`](docs/ci.md#29-the-mcp-server) covers running it beside a CI
+The full surface is [`docs/mcp.md`](docs/mcp.md), and chapter 27 of
+[`docs/ci.md`](docs/ci.md#27-the-mcp-server) covers running it beside a CI
 check.
 
 ## Diffable by construction
@@ -391,8 +415,11 @@ separators are rejected for the same reason.
 A column may carry a currency symbol or a physical unit — `$5.50`, `12 N` —
 and VisiMark strips it to compute and puts it back when it writes. What it will
 not do is let one column mean two things: a column holding both `$5.00` and
-`€5.00` is an error, not a sum. The decoration is inert, never converted and
-never propagated through a formula.
+`€5.00` is an error, not a sum. A unit declared in a bracket — `Weight [kg]` on
+a header, `fx_eur [PLN/EUR]` on a binding — goes further: it propagates through
+every formula, so adding kilograms to metres, or multiplying by an exchange rate
+instead of dividing, fails `check`. Nothing is ever converted by a factor, and
+`$` is never read as `USD`.
 
 A name bound twice in one scope is an error rather than a silent overwrite.
 
@@ -420,43 +447,37 @@ configuration, and no rule for what a bare `/` means.
 
 ## Status
 
-All five commands are implemented, in TypeScript. Install the `visimark`
-command with `bun add -g visimark` or `npm i -g visimark` — it runs under
-whichever of Bun or Node is on your PATH — or run it without installing with
-`npx visimark`. (On Windows the `npx` / `npm i -g` shims need `sh` on PATH,
-which Git Bash or WSL provide.) All three worked examples pass as the
-acceptance suite — `check` on the drift invoice reproduces the transcript above
-byte-for-byte, `fmt` leaves the clean invoice untouched, and `infer` on
-[`docs/example-quote-plain.md`](docs/example-quote-plain.md) — a quote with no
-formulas in it at all — reproduces the transcript in that document's own
-appendix. The design is
-written up in [`docs/visimark-design.md`](docs/visimark-design.md), including the
-deferred work and the known tensions; the implementation plan is
-[`docs/superpowers/plans/2026-09-03-visimark-cli.md`](docs/superpowers/plans/2026-09-03-visimark-cli.md).
+All seven commands are implemented, in TypeScript. Install the `visimark`
+command with `npm i -g visimark` or `bun add -g visimark`; it runs under
+whichever of Node or Bun is on your PATH. To run it without installing, use
+`npx visimark` or `bunx visimark`. (On Windows the `npx` / `npm i -g` shims
+need `sh` on PATH, which Git Bash or WSL provide.) The three worked examples
+are the acceptance suite: `check` on the drift invoice reproduces the
+transcript above byte-for-byte, `fmt` leaves the clean invoice untouched, and
+`infer` on [`docs/example-quote-plain.md`](docs/example-quote-plain.md), a
+quote with no formulas in it at all, reproduces the transcript in that
+document's own appendix. The design, with the deferred work and the known
+tensions, is [`docs/visimark-design.md`](docs/visimark-design.md).
 
-The editor support is implemented too: one language server
-(`packages/visimark-lsp`) wrapping the same engine, and a VS Code client
-(`editors/vscode`) — live diagnostics, `fmt` behind the editor's own
-format-on-save, quick fixes, inlay hints, CodeLens and hover.
+| Artifact | Where it is published | Read more |
+|---|---|---|
+| `visimark`, the CLI | npm | [`docs/cli-reference.md`](docs/cli-reference.md) |
+| `visimark`, the library | npm, the same package | [`docs/library.md`](docs/library.md) |
+| `visimark-mcp`, the MCP server | npm and the official MCP registry | [`docs/mcp.md`](docs/mcp.md) |
+| Language server and VS Code extension | VS Code Marketplace and Open VSX | [`editors/vscode/README.md`](editors/vscode/README.md) |
+| Obsidian plugin | Obsidian community plugins, and its own GitHub releases (tags without a `v`) | [`editors/obsidian/README.md`](editors/obsidian/README.md) |
+| Joplin plugin | Not published; a `.jpl` from a CI build | [`editors/joplin/README.md`](editors/joplin/README.md) |
+| `codemirror-visimark` | npm, from the first tag that contains it | [`packages/codemirror-visimark/README.md`](packages/codemirror-visimark/README.md) |
+| `markdown-it-visimark` | npm, from the first tag that contains it | [`packages/markdown-it-visimark/README.md`](packages/markdown-it-visimark/README.md) |
+| `remark-lint-visimark` | npm | [`packages/remark-visimark/README.md`](packages/remark-visimark/README.md) |
+| `markdownlint-rule-visimark` | npm | [`packages/markdownlint-visimark/README.md`](packages/markdownlint-visimark/README.md) |
 
-The extension is not published to a marketplace yet; to build and install it
-from a clone (Bun, like the rest of the repo's tooling):
-
-```bash
-bun run vscode-install     # build, package and install (also reinstalls)
-bun run vscode-uninstall   # remove it again
-```
-
-Reload the window afterwards, then open `docs/example-invoice-drift.md`. Both
-targets need the `code` CLI on your PATH. For development, press <kbd>F5</kbd>
-instead — that runs the extension straight from `editors/vscode` in a separate
-Extension Development Host, so uninstall the packaged copy first or you will see
-every diagnostic twice.
-
-Releases are tag-driven: pushing a `vX.Y.Z` tag publishes the engine to npm and
-the extension to both the VS Code Marketplace and Open VSX. The workflow needs
-three repository secrets — `NPM_TOKEN`, `VSCE_PAT` and `OVSX_PAT`. The checklist
-for cutting one is [`docs/releasing.md`](docs/releasing.md).
+[`docs/distribution.md`](docs/distribution.md) is the record of every
+registry and directory each artifact is listed in. A `vX.Y.Z` tag publishes
+the npm packages, the MCP registry entry and the VS Code extension;
+[`docs/releasing.md`](docs/releasing.md) is the checklist, and
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how to build and install the editor
+plugins from a clone.
 
 ## For agents
 
@@ -484,7 +505,7 @@ computed value without touching the bytes — with VS Code as the first client.
 
 ```
 git clone … && cd visimark && bun install
-bun test                    # the full suite, the three examples included
+bun run test                # the full suite, the three examples included
 bunx visimark check docs/example-invoice-drift.md
 ```
 

@@ -101,7 +101,7 @@ test("a malformed vmark= anchor comment is an ANCHOR finding with no sheetId/nam
   const anchor = m.findings.filter((f) => f.code === "ANCHOR");
   expect(anchor.length).toBe(1);
   expect(anchor[0]!.message).toBe(
-    "malformed anchor comment — expected `<!--vmark=sheet.name-->` or `<!--vmark=sheet.name%-->`",
+    "malformed anchor comment — expected `<!--vmark=sheet.name-->` or `<!--vmark=sheet.name|rule-->`",
   );
   expect(anchor[0]!.sheetId).toBeUndefined();
   expect(anchor[0]!.name).toBeUndefined();
@@ -204,4 +204,11 @@ test("`precision` as a bound name is a TYPE finding carrying the keyword message
   expect(m.findings.map((f) => [f.code, f.message])).toEqual([
     ["TYPE", "`precision` is a keyword — write `precision 2`, not `precision = 2`"],
   ]);
+});
+
+test("droppedLines marks a sheet whose block lost an unparseable line", () => {
+  const bad = locate("```vmark #readings\nx = (\n```\n");
+  expect(build(bad).sheets.get("readings")!.droppedLines).toBe(true);
+  const ok = locate("```vmark #readings\nx = 1\n```\n");
+  expect(build(ok).sheets.get("readings")!.droppedLines).toBe(false);
 });

@@ -8,7 +8,9 @@ already runs — a wrong total fails the same lint run `MD013` does.
 ## Install
 
 ```sh
-npm install --save-dev markdownlint-rule-visimark
+npm i -D markdownlint-rule-visimark
+# or
+bun add -d markdownlint-rule-visimark
 ```
 
 ## Use
@@ -82,3 +84,5 @@ and a line number but no column highlight. Only `check` ever runs: `fmt`,
 `infer`, `explain`, `eval` and `--json` are not reachable through this package.
 See [`docs/ci.md`](https://github.com/michal-niedzwiedzki/visimark/blob/master/docs/ci.md)
 in the main repository for the full write-up.
+
+<!--vmark:no-formulas-->

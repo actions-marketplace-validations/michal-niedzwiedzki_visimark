@@ -25,8 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
         with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
           bun-version: latest
       # `bun install` builds this branch's CLI (root postinstall) and links it
       # into node_modules/.bin. That directory is on PATH inside `bun run`, but
@@ -46,19 +49,62 @@ jobs:
             exit 1
           fi
 
+      # Every tracked Markdown doc, minus the fixtures below that are known to
+      # fail on purpose (each has its own step proving it still fails) and
+      # docs/WIP/, which holds unfinished scratch notes never meant to satisfy
+      # `check`. A doc lands here by default the moment it's committed — no
+      # enumeration to remember to update, unlike the allowlist this replaced,
+      # which is how docs/example-deal-desk.md went unchecked from #284 to #312.
+      - name: compute the doc set the wildcard step below checks
+        id: docfiles
+        shell: bash
+        run: |
+          exclude=(
+            "docs/example-invoice-drift.md"
+            "docs/example-quote-plain.md"
+            "docs/example-lunch-split-drift.md"
+            "docs/design/presentation-only-percent-display-sigil-plan.md"
+            "docs/design/presentation-only-percent-display-sigil-spec.md"
+            # gen:mcp's copy of the drift invoice, failing for the same reason
+            "packages/visimark-mcp/docs/example-invoice-drift.md"
+          )
+          # A default (non-glob-magic) git pathspec doesn't set FNM_PATHNAME,
+          # so a bare `*` already crosses `/` — `docs/*.md` is already
+          # recursive. `docs/**/*.md` looked more correct but demands a
+          # literal `/` after the `**`, so it silently skipped every file
+          # directly under docs/ (docs/ci.md, docs/distribution.md, and
+          # docs/example-deal-desk.md itself — the file that started this).
+          # Every tracked Markdown file, so a new package's README is checked
+          # the day it lands. Excluded wholesale: docs/WIP/, the vendored
+          # skills under .agents/skills/<name>/ (pinned by hash in
+          # skills-lock.json), and the engine's test fixtures, which fail on
+          # purpose. .pre-commit-config.yaml selects the same set;
+          # scripts/doc-set.test.ts keeps the two in step.
+          files=$(git ls-files '*.md' | grep -vE '^(docs/WIP/|\.agents/skills/[^/]+/|packages/(visimark|visimark-investigate)/test/fixtures/)')
+          for f in "${exclude[@]}"; do
+            files=$(echo "$files" | grep -vxF "$f")
+          done
+          {
+            echo "files<<EOF"
+            echo "$files"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       # Every markdown file this repo asks anyone else to trust, checked by the
       # rule the repo now ships: a table with no rules fails, and a document
       # with no arithmetic says so with `<!--vmark:no-formulas-->`.
-      - name: the clean invoice and this repo's own prose must pass
+      - name: every doc in that set must pass
         uses: ./
         with:
-          files: "docs/example-invoice.md docs/tutorial.md docs/ci.md docs/tutorial/order.md docs/tutorial/capstone.md docs/tutorial/runway.md docs/visimark-design.md docs/visimark-editor-plugins-design.md docs/cli-reference.md docs/releasing.md docs/vocabulary-catalogue.md README.md CHANGELOG.md CONTRIBUTING.md skills/visimark/SKILL.md"
+          version: path
+          files: ${{ steps.docfiles.outputs.files }}
 
       - name: the drift invoice is supposed to fail
         id: drift
         continue-on-error: true
         uses: ./
         with:
+          version: path
           files: "docs/example-invoice-drift.md"
 
       - name: fail the job if the drift example stopped failing
@@ -75,6 +121,7 @@ jobs:
         continue-on-error: true
         uses: ./
         with:
+          version: path
           files: "docs/example-quote-plain.md"
 
       - name: fail the job if the plain quote stopped failing
@@ -83,14 +130,35 @@ jobs:
           echo "::error::docs/example-quote-plain.md is supposed to fail visimark check with COVERAGE — it passed instead. Either rules were written into it, or the coverage rule regressed."
           exit 1
 
+      # A small, deliberately-wrong total — the demo fixture for the
+      # homepage's "Scan your repo" widget (docs/index.html#repo-scan): one
+      # glance at the table shows the stored total is wrong, unlike the much
+      # longer invoice-drift example above.
+      - name: the lunch split is supposed to fail
+        id: lunch
+        continue-on-error: true
+        uses: ./
+        with:
+          version: path
+          files: "docs/example-lunch-split-drift.md"
+
+      - name: fail the job if the lunch split stopped failing
+        if: steps.lunch.outcome != 'failure'
+        run: |
+          echo "::error::docs/example-lunch-split-drift.md is supposed to fail visimark check — it passed instead. Either the example was fixed by accident, or check regressed."
+          exit 1
+
   precommit-hook-self-check:
     # Proves .pre-commit-hooks.yaml itself works, the way self-check above
     # proves the composite Action works — same shape, a different surface.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
         with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
           bun-version: latest
       - run: bun install --frozen-lockfile
       - run: echo "${{ github.workspace }}/node_modules/.bin" >> "$GITHUB_PATH"

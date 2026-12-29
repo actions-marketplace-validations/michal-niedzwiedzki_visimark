@@ -33,6 +33,14 @@ const PAIRS: Pair[] = [
     changelog: "editors/vscode/CHANGELOG.md",
     hint: (v) => `Add an entry, even "No editor-visible changes. Bundles engine ${v}."`,
   },
+  // The Obsidian plugin carries the release's version (docs/releasing.md#versioning)
+  // and, like the extension, gets an entry every release. It is read from
+  // manifest.json, because the workspace package.json carries no version.
+  {
+    manifest: "editors/obsidian/manifest.json",
+    changelog: "editors/obsidian/CHANGELOG.md",
+    hint: (v) => `Add an entry, even "No plugin changes. Bundles engine ${v}."`,
+  },
 ];
 
 const args = process.argv.slice(2);
