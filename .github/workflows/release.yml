@@ -53,7 +53,7 @@ jobs:
       # persist-credentials: false keeps the write-scoped GITHUB_TOKEN out of
       # .git/config, where every later step could read it. Nothing here pushes;
       # the steps that need the token get it in their own `env:`.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           ref: ${{ inputs.tag || github.ref }}
@@ -401,7 +401,7 @@ jobs:
         id: ghrelease
         if: steps.tag.outputs.tag != '' && steps.package.outcome == 'success' && steps.notes.outcome == 'success' && !inputs.dry_run
         continue-on-error: true
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
           files: editors/vscode/visimark.vsix
